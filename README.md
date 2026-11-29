@@ -1,4 +1,4 @@
-# World Rise Iai LS Mod for MHGU
+# Rise Iai LS Mod for MHGU
 
 ## Overview
 
