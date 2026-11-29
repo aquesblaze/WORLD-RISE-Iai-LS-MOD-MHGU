@@ -21,15 +21,15 @@ Mod ini adalah fork dari moveset Long Sword Akumi-xu v1.1 yang diporting ke gaya
 
 1. Buka folder penyimpanan data MHGU Recomp yang berisi folder `mods/`.
 2. Backup atau pindahkan mod Long Sword lama atau yang lain dari folder `mods/`.
-3. Ekstrak folder RISE-LS-MHGU-R/ZR-VERSION-V1.0 ke folder `mods/`.
+3. Ekstrak folder `RISE-LS-MHGU-ZR-VERSION-V1.0` (varian ZR) atau `RISE-LS-MHGU-R-VERSION-V1.0` (varian R) ke folder `mods/`.
 
-Struktur akhir harus seperti ini:
+Struktur akhir harus seperti ini (ganti `ZR` dengan `R` untuk varian R):
 
 ```text
-mods/RISE-LS-MHGU-R/ZR-VERSION-V1.0/
+mods/RISE-LS-MHGU-ZR-VERSION-V1.0/
 └── nativeNX/
     ├── plugins/
-    │   └── mhw_ls_rebuild_r/zr.nro
+    │   └── mhw_ls_rebuild.nro
     └── arc/
         ├── forge/
         │   ├── world_audio.arc
@@ -98,15 +98,15 @@ This mod is a fork of Akumi-xu's Long Sword moveset v1.1, ported to the Rise sty
 
 1. Open the MHGU Recomp data folder that contains `mods/`.
 2. Back up or move any old/other Long Sword mod out of `mods/`.
-3. Extract the `RISE-LS-MHGU-R/ZR-VERSION-V1.0` folder into `mods/`.
+3. Extract the `RISE-LS-MHGU-ZR-VERSION-V1.0` folder (ZR variant) or `RISE-LS-MHGU-R-VERSION-V1.0` folder (R variant) into `mods/`.
 
-The final structure should look like this:
+The final structure should look like this (replace `ZR` with `R` for the R variant):
 
 ```text
-mods/RISE-LS-MHGU-R/ZR-VERSION-V1.0/
+mods/RISE-LS-MHGU-ZR-VERSION-V1.0/
 └── nativeNX/
     ├── plugins/
-    │   └── mhw_ls_rebuild_r/zr.nro
+    │   └── mhw_ls_rebuild.nro
     └── arc/
         ├── forge/
         │   ├── world_audio.arc
