@@ -27,16 +27,17 @@ Struktur akhir harus seperti ini (ganti `ZR` dengan `R` untuk varian R):
 
 ```text
 mods/RISE-LS-MHGU-ZR-VERSION-V1.0/
-└── nativeNX/
-    ├── plugins/
-    │   └── mhw_ls_rebuild.nro
-    └── arc/
-        ├── forge/
-        │   ├── world_audio.arc
-        │   ├── world_effects.arc
-        │   └── world_simple_fx.arc
-        ├── player/quest/w07.arc
-        └── weapon/w07/...
+└── romfs/
+    └── nativeNX/
+        ├── plugins/
+        │   └── mhw_ls_rebuild.nro
+        └── arc/
+            ├── forge/
+            │   ├── world_audio.arc
+            │   ├── world_effects.arc
+            │   └── world_simple_fx.arc
+            ├── player/quest/w07.arc
+            └── weapon/w07/...
 ```
 
 4. Aktifkan mod tersebut di Recomp. Nonaktifkan varian lain dan mod Long Sword lain.
@@ -113,16 +114,17 @@ The final structure should look like this (replace `ZR` with `R` for the R varia
 
 ```text
 mods/RISE-LS-MHGU-ZR-VERSION-V1.0/
-└── nativeNX/
-    ├── plugins/
-    │   └── mhw_ls_rebuild.nro
-    └── arc/
-        ├── forge/
-        │   ├── world_audio.arc
-        │   ├── world_effects.arc
-        │   └── world_simple_fx.arc
-        ├── player/quest/w07.arc
-        └── weapon/w07/...
+└── romfs/
+    └── nativeNX/
+        ├── plugins/
+        │   └── mhw_ls_rebuild.nro
+        └── arc/
+            ├── forge/
+            │   ├── world_audio.arc
+            │   ├── world_effects.arc
+            │   └── world_simple_fx.arc
+            ├── player/quest/w07.arc
+            └── weapon/w07/...
 ```
 
 4. Enable the mod in Recomp. Disable the other variant and any other Long Sword mod.
