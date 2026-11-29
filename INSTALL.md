@@ -61,6 +61,15 @@ Sama seperti di atas, tetapi `ZR` diganti `R`:
 
 Setelah Spirit Thrust hit — Spirit Helm Breaker.
 
+### Catatan skill Quick Sheathe
+
+Kecepatan Special Sheathe bergantung pada skill **Quick Sheathe**:
+
+- **Dengan Quick Sheathe** — memakai animasi sheathe cepat gaya Rise dan transisi lebih cepat ke iai stance.
+- **Tanpa Quick Sheathe** — memakai klip Special Sheathe World yang lebih lama.
+
+Jadi kalau Special Sheathe terasa lambat, cek equipment skill kamu dulu.
+
 ## Mencopot
 
 1. Tutup game dan Recomp.
@@ -137,6 +146,15 @@ Same as above, but `ZR` is replaced with `R`:
 - After a successful counter: `R+B`, `R+A`, `R+X`, or `R → R`
 
 After a Spirit Thrust hit — Spirit Helm Breaker.
+
+#### Quick Sheathe skill note
+
+Special Sheathe speed depends on the **Quick Sheathe** skill:
+
+- **With Quick Sheathe** — uses the faster Rise-style sheathe clip and transitions into the iai stance more quickly.
+- **Without Quick Sheathe** — uses the older World Special Sheathe clip.
+
+If Special Sheathe feels slow, check your equipment skills first.
 
 ### Uninstall
 
