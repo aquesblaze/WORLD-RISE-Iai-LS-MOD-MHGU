@@ -58,11 +58,17 @@ static void ml_pad_read(void)
     uptr pad=*(uptr *)(main_base+0x2126888);if(!pad||(pad&3))return;
     int index=*(int *)(pad+0x6b60);if(index<0||index>8)return;
     u32 raw=*(u32 *)(pad+(u32)index*0xb50+0x1d0);
-    /* Requested binding: every World move hangs off ZR (raw0x800) so GU's
-     * native R (sprint / hunter-art shoulder) stays untouched. The old R bit
-     * fills the ML_ZR slot; only the cancel guards read it. */
+    /* Default binding: every World move hangs off ZR (raw0x800) so GU's
+     * native R (sprint / hunter-art shoulder) stays untouched. With
+     * ML_WORLD_R_COMBOS the binding is swapped: physical R (raw0x200) drives
+     * every World chord and physical ZR only fills the cancel-guard slot. */
+#if ML_WORLD_R_COMBOS
+    held=((raw&0x1000)?ML_X:0)|((raw&0x2000)?ML_A:0)|((raw&0x200)?ML_R:0)|
+         ((raw&0x4000)?ML_B:0)|((raw&0x8000)?ML_Y:0)|((raw&0x800)?ML_ZR:0);
+#else
     held=((raw&0x1000)?ML_X:0)|((raw&0x2000)?ML_A:0)|((raw&0x800)?ML_R:0)|
          ((raw&0x4000)?ML_B:0)|((raw&0x8000)?ML_Y:0)|((raw&0x200)?ML_ZR:0);
+#endif
     pad_valid=1;
 }
 void ml_pad_refresh(void){++sample_sequence;ml_pad_read();}

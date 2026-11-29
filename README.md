@@ -40,17 +40,17 @@ A normal build without `ML_WORLD_QUICK_SHEATHE_RISE` keeps the original Akumi v1
 ## Installation
 
 1. Copy the `Rise-LS-MHGU` folder into the game's `mods/` directory.
-2. Use Long Sword in any Hunter Style.
+2. Use Long Sword in any Hunter Style except Valor.
 
 Do not stack this mod with another Long Sword Mod or duplicate plugin build.
 
 ## Controls
 
-- `ZR + A` — Foresight Slash
-- `ZR + B` — Special Sheathe
-- `ZR + X` — Spirit Thrust
-- After Special Sheathe: `X` — Small Iai Slash, `ZR` — Big Iai Slash
-- After a successful Iai Spirit Slash counter: `ZR + B` — Special Sheathe, `ZR + A` — Foresight Slash, `ZR + X` — Spirit Thrust, or `ZR` → `ZR` — Valor Spirit Blade III → Reckoning Slash
+- `R/ZR + A` — Foresight Slash
+- `R/ZR + B` — Special Sheathe
+- `R/ZR + X` — Spirit Thrust
+- After Special Sheathe: `X` — Small Iai Slash, `R/ZR` — Big Iai Slash
+- After a successful Iai Spirit Slash counter: `R/ZR + B` — Special Sheathe, `R/ZR + A` — Foresight Slash, `R/ZR + X` — Spirit Thrust, or `R/ZR` → `R/ZR` — Valor Spirit Blade III → Spirit Reckoning Slash
 - After a successful Spirit Thrust hit — Spirit Helm Breaker
 
 ## Credits
