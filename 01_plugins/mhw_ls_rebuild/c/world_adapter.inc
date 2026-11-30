@@ -158,7 +158,7 @@ static float __attribute__((pcs("aapcs-vfp"))) world_attack_scale(void *collider
     unsigned own=world_attack_owned&&
         (uptr)collider==(uptr)world_attack_actor+0x3020&&
         u16(collider,0x34)==world_attack_id;
-    /* Iai Spirit Slash only: scale its own owned physical attack down to 30%,
+    /* Iai Spirit Slash only: scale its own owned physical attack down to 50%,
      * leaving the small Iai, Helm Breaker and every native hit untouched. */
     if(own&&world.move==W_BIG)
         scale*=W_ISS_DAMAGE_SCALE;

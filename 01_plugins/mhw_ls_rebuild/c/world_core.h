@@ -60,11 +60,11 @@ enum { W_ISS_CHORD_GRACE=10 };
  * Reckoning chain are shared instead of using the source-backed Spirit III. */
 enum { W_VALOR_SPIRIT_III=0x74, W_VALOR_SPIRIT_III_DASH=0x87,
        W_VALOR_RECKONING=0x75 };
-/* Iai Spirit Slash (W_BIG) physical damage scale. 0.30 keeps 30% of the native
- * hit, i.e. a 70% reduction. Override at build time with
+/* Iai Spirit Slash (W_BIG) physical damage scale. 0.50 keeps 50% of the native
+ * hit, i.e. a 50% reduction. Override at build time with
  * -DW_ISS_DAMAGE_SCALE=<float> if a different balance is wanted. */
 #ifndef W_ISS_DAMAGE_SCALE
-#define W_ISS_DAMAGE_SCALE 0.30f
+#define W_ISS_DAMAGE_SCALE 0.50f
 #endif
 /* Helm Breaker rebalance: motion value per hit is 10/14/18 for white/yellow/
  * red. The deployed ARC still carries 8/10/15, so the plugin forces these

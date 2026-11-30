@@ -1,6 +1,23 @@
 CHANGELOG - MHGU Long Sword (World-style rebuild)
 
 ============================================================
+BELUM DIRILIS (setelah v1.1) - 2026-11-30
+============================================================
+
+1. Damage Iai Spirit Slash dinaikkan
+   - c/world_core.h: W_ISS_DAMAGE_SCALE dari 0.30f menjadi 0.50f.
+   - c/world_adapter.inc: komentar filter physical ISS disesuaikan.
+   - MV sumber 55/72/86 kini efektif 27.5/36/43 (total 106.5).
+   - Foresight x1.3, Helm Breaker 10/14/18 dan part modifier tidak berubah.
+
+Build pasca-v1.1:
+- ZR NRO SHA256 : 01251751afd86700504dec5464bad8e735b8a33076f098b96fc6e751630262b3
+- R  NRO SHA256 : fd45fac64e5daaa9f552baf779cd753044e4382fcc74da39e20e5e6c29f985f2
+- ARC aktif tetap: 141af4405d501dd3a2aabe1d6c821ba2e246dc23746a23c36ec2030fcd8f4b3e
+- Build normal tanpa flag tetap: b58896160e163925ebe300b40fc41384675871737084790137eb8db2064f7b40
+- NRO tracked tetap: 1868d3e030141896a9451c7f0a8f49da5a7eb84d8751d42568d5ef23d68ee3ee
+
+============================================================
 v1.1 - 2026-11-30
 ============================================================
 Semua perubahan sejak tag v1.0:
