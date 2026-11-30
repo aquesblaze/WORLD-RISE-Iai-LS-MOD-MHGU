@@ -67,8 +67,22 @@ static void world_input_trace(void *a,const WObservation *o)
 static struct {unsigned active,actor,epoch,motion,generation,action,flags,button,owner_action,owner_state;} world_r_gate;
 #if ML_WORLD_COMBAT && ML_WORLD_INPUT_VM
 /* A chord that arrived before GU submitted its native Valor request is held
- * here until the next World update can enter the imported move. */
-static struct {unsigned actor,epoch,sample,move,mask;} valor_pending;
+ * here until the next World update can enter the imported move. `native` marks
+ * the modifier-first case: the R/ZR-only Valor parry request is held briefly
+ * so a following B/A/X can still complete the World chord. */
+enum { W_VALOR_GUARD_SAMPLES=4 };
+static struct {unsigned actor,epoch,sample,move,mask,state,action,flags,native;} valor_pending;
+static unsigned w_valor_move(unsigned held)
+{
+    return held==(ML_R|ML_B)?W_SHEATHE:
+           held==(ML_R|ML_A)?W_FORESIGHT:
+           held==(ML_R|ML_X)?W_THRUST:0;
+}
+static unsigned w_valor_mask(unsigned move)
+{
+    return move==W_SHEATHE?ML_R|ML_B:
+           move==W_FORESIGHT?ML_R|ML_A:ML_R|ML_X;
+}
 #endif
 #include "world_hits.h"
 static unsigned world_bound,world_bound_actor,world_bound_action,world_last_sample;
@@ -325,6 +339,39 @@ static void world_pay(void *a,WDecision d)
     if(d.gauge_fill)((void (*)(void *,int,int))(main_base+0x2a309c))(a,100,-1);
     if(d.regen_seconds)world_regen=(float)d.regen_seconds;
 }
+#if ML_WORLD_COMBAT && ML_WORLD_INPUT_VM
+/* Resolve the Valor input reservation on each fresh sample. A chord that
+ * completes within its window owns the update; a modifier-first native parry
+ * is replayed unchanged if no partner arrives, so plain Valor R still works. */
+static void world_valor_resolve(void *a,WObservation *o)
+{
+    if(valor_pending.actor!=(u32)(uptr)a||valor_pending.epoch!=o->base.epoch)return;
+    unsigned age=sample_sequence-valor_pending.sample;
+    unsigned eligible=o->alive&&o->drawn&&o->grounded&&o->resources_ready&&!world.move;
+    if(valor_pending.native){
+        unsigned move=w_valor_move(o->base.held);
+        if(eligible&&move&&age<=W_VALOR_GUARD_SAMPLES&&!(world.consumed&w_valor_mask(move))){
+            valor_pending.move=move;valor_pending.mask=w_valor_mask(move);
+            valor_pending.native=0;valor_pending.sample=sample_sequence;
+            o->valor_move=move;
+            return;
+        }
+        if(!eligible||!(o->base.held&ML_R)||age>W_VALOR_GUARD_SAMPLES){
+            unsigned state=valor_pending.state,action=valor_pending.action,flags=valor_pending.flags;
+            if(eligible&&!submitting&&original_request){
+                valor_pending.actor=0;valor_pending.native=0;
+                original_request(a,state,action,flags);
+            }else if(!eligible||!(o->base.held&ML_R)){valor_pending.actor=0;valor_pending.native=0;}
+        }
+        return;
+    }
+    if(eligible&&age<=2&&(o->base.held&valor_pending.mask)==valor_pending.mask){
+        o->valor_move=valor_pending.move;
+        return;
+    }
+    valor_pending.actor=0;
+}
+#endif
 static void world_cleanup(void *a)
 {
     world_close_hit(a);world_counter_seen=0;world_detector_clear();
@@ -400,7 +447,7 @@ static void world_commit(void *a,WDecision d)
 #endif
     if(d.kind==W_KEEP)return;
 #if ML_WORLD_COMBAT && ML_WORLD_INPUT_VM
-    valor_pending.actor=0;
+    valor_pending.actor=0;valor_pending.native=0;
 #endif
     world_idle_actor=0;
     if(d.kind==W_IDLE && world_bound && world_bound_actor==(u32)(uptr)a){
@@ -479,20 +526,35 @@ static unsigned world_request(void *a,unsigned state,unsigned action,unsigned fl
     if(world.actor!=(u32)(uptr)a||world.epoch!=byte(a,AREA)||(int16_t)u16(a,HP)<=0)return 0;
 #if ML_WORLD_INPUT_VM
     /* Valor State gives R priority to its native guard/strike. Reserve an
-     * exact World chord before that request reaches the native handler. */
+     * exact World chord before that request reaches the native handler; if R/ZR
+     * arrived first, hold its native parry briefly so a partner can still
+     * complete the chord. */
     if(ml_valor_active(a)&&!world.move&&state==16&&(byte(a,DRAWN)&1)&&
        !(word(a,AIR)&0x400)&&world_ready(a)){
-        unsigned move=held==(ML_R|ML_B)?W_SHEATHE:
-                      held==(ML_R|ML_A)?W_FORESIGHT:
-                      held==(ML_R|ML_X)?W_THRUST:0;
         unsigned packet=w_guild_attack(action)||(action>=87&&action<=144);
-        unsigned mask=move==W_SHEATHE?ML_R|ML_B:
-                      move==W_FORESIGHT?ML_R|ML_A:ML_R|ML_X;
-        if(move&&packet&&!(world.consumed&mask)){
-            valor_pending.actor=(u32)(uptr)a;valor_pending.epoch=byte(a,AREA);
-            valor_pending.sample=sample_sequence;valor_pending.move=move;
-            valor_pending.mask=mask;
-            return 1;
+        if(packet){
+            unsigned move=w_valor_move(held);
+            unsigned guard=valor_pending.actor==(u32)(uptr)a&&valor_pending.native&&
+                           valor_pending.epoch==byte(a,AREA)&&state==valor_pending.state&&
+                           action==valor_pending.action&&
+                           sample_sequence-valor_pending.sample<=W_VALOR_GUARD_SAMPLES;
+            if(move&&!(world.consumed&w_valor_mask(move))){
+                valor_pending.actor=(u32)(uptr)a;valor_pending.epoch=byte(a,AREA);
+                valor_pending.sample=sample_sequence;valor_pending.move=move;
+                valor_pending.mask=w_valor_mask(move);
+                valor_pending.state=valor_pending.action=valor_pending.flags=0;
+                valor_pending.native=0;
+                return 1;
+            }
+            if(guard)return 1;
+            if((held&ML_R)&&!(held&(ML_B|ML_A|ML_X))&&!(world.consumed&ML_R)){
+                valor_pending.actor=(u32)(uptr)a;valor_pending.epoch=byte(a,AREA);
+                valor_pending.sample=sample_sequence;valor_pending.move=0;
+                valor_pending.mask=ML_R;valor_pending.state=state;
+                valor_pending.action=action;valor_pending.flags=flags;
+                valor_pending.native=1;
+                return 1;
+            }
         }
     }
 #endif
@@ -722,14 +784,7 @@ static unsigned world_update(void *a,const MLObservation *b)
 #endif
     };
 #if ML_WORLD_COMBAT && ML_WORLD_INPUT_VM
-    if(valor_pending.actor==(u32)(uptr)a&&valor_pending.epoch==o.base.epoch&&
-       sample_sequence-valor_pending.sample<=2&&o.alive&&o.drawn&&o.grounded&&
-       o.resources_ready&&(o.base.held&valor_pending.mask)==valor_pending.mask)
-        o.valor_move=valor_pending.move;
-    if(valor_pending.actor&&(!o.valor_move||valor_pending.actor!=(u32)(uptr)a||
-       valor_pending.epoch!=o.base.epoch||sample_sequence-valor_pending.sample>2||
-       !o.alive||!o.drawn||!o.grounded||!o.resources_ready||
-       (o.base.held&valor_pending.mask)!=valor_pending.mask))valor_pending.actor=0;
+    world_valor_resolve(a,&o);
 #endif
     o.contact=world_contact(a);o.counter=world_counter_seen;
     /* 居合 GP 震动只在反击真的打中怪物时触发一次（counter 与 contact 同时成立）。 */
@@ -745,7 +800,7 @@ static unsigned world_update(void *a,const MLObservation *b)
     if(world.actor!=(u32)(uptr)a||world.epoch!=o.base.epoch){
         world_normal_gauge_tenths=0;
 #if ML_WORLD_COMBAT && ML_WORLD_INPUT_VM
-        valor_pending.actor=0;
+        valor_pending.actor=0;valor_pending.native=0;
 #endif
         world_physics_end(a);world_cleanup(a);world_regen=world_helm_regen=world_regen_fraction=world_armor=0;
         world_follow_clear();
