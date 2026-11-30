@@ -156,8 +156,9 @@ static WDecision world_command_step(WState *s,const WObservation *o,unsigned sou
     const MLObservation *b=&o->base;
 #if ML_WORLD_COMBAT && ML_WORLD_INPUT_VM
     /* A chord reserved in world_request() owns this update. The native Valor
-     * request was already swallowed, so no TIML window is needed here. */
-    if(o->valor&&!s->move&&o->valor_move){
+     * parry or Aerial vault was already swallowed, so no TIML window is needed
+     * here. */
+    if(!s->move&&o->valor_move&&o->chord_trigger){
         unsigned mask=o->valor_move==W_SHEATHE?ML_R|ML_B:
                       o->valor_move==W_FORESIGHT?ML_R|ML_A:ML_R|ML_X;
         return enter(s,o,o->valor_move,mask);

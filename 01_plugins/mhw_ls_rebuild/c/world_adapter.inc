@@ -66,19 +66,27 @@ static void world_input_trace(void *a,const WObservation *o)
  * TIML permits execution. The raw-key clock already ran during recovery. */
 static struct {unsigned active,actor,epoch,motion,generation,action,flags,button,owner_action,owner_state;} world_r_gate;
 #if ML_WORLD_COMBAT && ML_WORLD_INPUT_VM
-/* A chord that arrived before GU submitted its native Valor request is held
- * here until the next World update can enter the imported move. `native` marks
- * the modifier-first case: the R/ZR-only Valor parry request is held briefly
- * so a following B/A/X can still complete the World chord. */
-enum { W_VALOR_GUARD_SAMPLES=4 };
-static struct {unsigned actor,epoch,sample,move,mask,state,action,flags,native;} valor_pending;
-static unsigned w_valor_move(unsigned held)
+/* A chord that arrived before GU submitted its native Valor parry or Aerial
+ * vault is held here until the next World update can enter the imported move.
+ * `native` marks the button-first case: that native request is held briefly so
+ * a following partner can still complete the World chord. */
+enum { W_CHORD_GUARD_SAMPLES=4 };
+static struct {unsigned actor,epoch,sample,move,mask,state,action,flags,native,trigger;} chord_pending;
+static unsigned w_chord_trigger(void *a)
+{
+    if(ml_valor_active(a))return W_CHORD_VALOR;
+    /* Aerial replaces the B roll with a vault; hold that request so `ZR/R + B`
+     * can still become Special Sheathe. */
+    if(ls_style(a)==2)return W_CHORD_AERIAL;
+    return 0;
+}
+static unsigned w_chord_move(unsigned held)
 {
     return held==(ML_R|ML_B)?W_SHEATHE:
            held==(ML_R|ML_A)?W_FORESIGHT:
            held==(ML_R|ML_X)?W_THRUST:0;
 }
-static unsigned w_valor_mask(unsigned move)
+static unsigned w_chord_mask(unsigned move)
 {
     return move==W_SHEATHE?ML_R|ML_B:
            move==W_FORESIGHT?ML_R|ML_A:ML_R|ML_X;
@@ -340,36 +348,38 @@ static void world_pay(void *a,WDecision d)
     if(d.regen_seconds)world_regen=(float)d.regen_seconds;
 }
 #if ML_WORLD_COMBAT && ML_WORLD_INPUT_VM
-/* Resolve the Valor input reservation on each fresh sample. A chord that
- * completes within its window owns the update; a modifier-first native parry
- * is replayed unchanged if no partner arrives, so plain Valor R still works. */
-static void world_valor_resolve(void *a,WObservation *o)
+/* Resolve the Valor/Aerial input reservation on each fresh sample. A chord
+ * that completes within its window owns the update; a held Valor parry is
+ * replayed unchanged if no partner arrives. Aerial never holds a native
+ * request, so its vault animation stays stock. */
+static void world_chord_resolve(void *a,WObservation *o)
 {
-    if(valor_pending.actor!=(u32)(uptr)a||valor_pending.epoch!=o->base.epoch)return;
-    unsigned age=sample_sequence-valor_pending.sample;
+    if(chord_pending.actor!=(u32)(uptr)a||chord_pending.epoch!=o->base.epoch)return;
+    unsigned age=sample_sequence-chord_pending.sample;
     unsigned eligible=o->alive&&o->drawn&&o->grounded&&o->resources_ready&&!world.move;
-    if(valor_pending.native){
-        unsigned move=w_valor_move(o->base.held);
-        if(eligible&&move&&age<=W_VALOR_GUARD_SAMPLES&&!(world.consumed&w_valor_mask(move))){
-            valor_pending.move=move;valor_pending.mask=w_valor_mask(move);
-            valor_pending.native=0;valor_pending.sample=sample_sequence;
+    unsigned solo=ML_R;
+    if(chord_pending.native){
+        unsigned move=w_chord_move(o->base.held);
+        if(eligible&&move&&age<=W_CHORD_GUARD_SAMPLES&&!(world.consumed&w_chord_mask(move))){
+            chord_pending.move=move;chord_pending.mask=w_chord_mask(move);
+            chord_pending.native=0;chord_pending.sample=sample_sequence;
             o->valor_move=move;
             return;
         }
-        if(!eligible||!(o->base.held&ML_R)||age>W_VALOR_GUARD_SAMPLES){
-            unsigned state=valor_pending.state,action=valor_pending.action,flags=valor_pending.flags;
+        if(!eligible||!(o->base.held&solo)||age>W_CHORD_GUARD_SAMPLES){
+            unsigned state=chord_pending.state,action=chord_pending.action,flags=chord_pending.flags;
             if(eligible&&!submitting&&original_request){
-                valor_pending.actor=0;valor_pending.native=0;
+                chord_pending.actor=0;chord_pending.native=0;chord_pending.trigger=0;
                 original_request(a,state,action,flags);
-            }else if(!eligible||!(o->base.held&ML_R)){valor_pending.actor=0;valor_pending.native=0;}
+            }else if(!eligible||!(o->base.held&solo)){chord_pending.actor=0;chord_pending.native=0;chord_pending.trigger=0;}
         }
         return;
     }
-    if(eligible&&age<=2&&(o->base.held&valor_pending.mask)==valor_pending.mask){
-        o->valor_move=valor_pending.move;
+    if(eligible&&age<=2&&(o->base.held&chord_pending.mask)==chord_pending.mask){
+        o->valor_move=chord_pending.move;
         return;
     }
-    valor_pending.actor=0;
+    chord_pending.actor=0;
 }
 #endif
 static void world_cleanup(void *a)
@@ -447,7 +457,7 @@ static void world_commit(void *a,WDecision d)
 #endif
     if(d.kind==W_KEEP)return;
 #if ML_WORLD_COMBAT && ML_WORLD_INPUT_VM
-    valor_pending.actor=0;valor_pending.native=0;
+    chord_pending.actor=0;chord_pending.native=0;chord_pending.trigger=0;
 #endif
     world_idle_actor=0;
     if(d.kind==W_IDLE && world_bound && world_bound_actor==(u32)(uptr)a){
@@ -525,35 +535,43 @@ static unsigned world_request(void *a,unsigned state,unsigned action,unsigned fl
     MLObservation raw=observe(a,0);w_keys_tick(&world.keys,&raw);
     if(world.actor!=(u32)(uptr)a||world.epoch!=byte(a,AREA)||(int16_t)u16(a,HP)<=0)return 0;
 #if ML_WORLD_INPUT_VM
-    /* Valor State gives R priority to its native guard/strike. Reserve an
-     * exact World chord before that request reaches the native handler; if R/ZR
-     * arrived first, hold its native parry briefly so a partner can still
-     * complete the chord. */
-    if(ml_valor_active(a)&&!world.move&&state==16&&(byte(a,DRAWN)&1)&&
-       !(word(a,AIR)&0x400)&&world_ready(a)){
-        unsigned packet=w_guild_attack(action)||(action>=87&&action<=144);
+    /* Valor gives R priority to its native parry; Aerial turns B into a vault.
+     * Reserve an exact World chord before either request reaches the native
+     * handler. Only Valor holds its modifier-first parry: replaying a native
+     * Aerial vault request later corrupts the vault animation, so a bare B is
+     * left to the game and the chord must already include R/ZR. */
+    unsigned trigger=w_chord_trigger(a);
+    if(trigger&&!world.move&&(byte(a,DRAWN)&1)&&!(word(a,AIR)&0x400)&&world_ready(a)){
+        /* Aerial vault requests are not consistently reported as the stock
+         * roll packet, so inspect any B-bearing request for an exact chord. */
+        unsigned packet=trigger==W_CHORD_VALOR?
+            state==16&&(w_guild_attack(action)||(action>=87&&action<=144)):
+            (held&ML_B)!=0;
         if(packet){
-            unsigned move=w_valor_move(held);
-            unsigned guard=valor_pending.actor==(u32)(uptr)a&&valor_pending.native&&
-                           valor_pending.epoch==byte(a,AREA)&&state==valor_pending.state&&
-                           action==valor_pending.action&&
-                           sample_sequence-valor_pending.sample<=W_VALOR_GUARD_SAMPLES;
-            if(move&&!(world.consumed&w_valor_mask(move))){
-                valor_pending.actor=(u32)(uptr)a;valor_pending.epoch=byte(a,AREA);
-                valor_pending.sample=sample_sequence;valor_pending.move=move;
-                valor_pending.mask=w_valor_mask(move);
-                valor_pending.state=valor_pending.action=valor_pending.flags=0;
-                valor_pending.native=0;
+            unsigned move=w_chord_move(held);
+            if(move&&!(world.consumed&w_chord_mask(move))){
+                chord_pending.actor=(u32)(uptr)a;chord_pending.epoch=byte(a,AREA);
+                chord_pending.sample=sample_sequence;chord_pending.move=move;
+                chord_pending.mask=w_chord_mask(move);
+                chord_pending.state=chord_pending.action=chord_pending.flags=0;
+                chord_pending.native=0;chord_pending.trigger=trigger;
                 return 1;
             }
-            if(guard)return 1;
-            if((held&ML_R)&&!(held&(ML_B|ML_A|ML_X))&&!(world.consumed&ML_R)){
-                valor_pending.actor=(u32)(uptr)a;valor_pending.epoch=byte(a,AREA);
-                valor_pending.sample=sample_sequence;valor_pending.move=0;
-                valor_pending.mask=ML_R;valor_pending.state=state;
-                valor_pending.action=action;valor_pending.flags=flags;
-                valor_pending.native=1;
-                return 1;
+            if(trigger==W_CHORD_VALOR){
+                unsigned guard=chord_pending.actor==(u32)(uptr)a&&chord_pending.native&&
+                               chord_pending.trigger==trigger&&
+                               chord_pending.epoch==byte(a,AREA)&&state==chord_pending.state&&
+                               action==chord_pending.action&&
+                               sample_sequence-chord_pending.sample<=W_CHORD_GUARD_SAMPLES;
+                if(guard)return 1;
+                if((held&ML_R)&&!(held&(ML_B|ML_A|ML_X))&&!(world.consumed&ML_R)){
+                    chord_pending.actor=(u32)(uptr)a;chord_pending.epoch=byte(a,AREA);
+                    chord_pending.sample=sample_sequence;chord_pending.move=0;
+                    chord_pending.mask=ML_R;chord_pending.state=state;
+                    chord_pending.action=action;chord_pending.flags=flags;
+                    chord_pending.native=1;chord_pending.trigger=trigger;
+                    return 1;
+                }
             }
         }
     }
@@ -780,11 +798,11 @@ static unsigned world_update(void *a,const MLObservation *b)
         ,.quick_skill=world_quick_skill
 #endif
 #if ML_WORLD_COMBAT && ML_WORLD_INPUT_VM
-        ,.valor=ml_valor_active(a)
+        ,.valor=ml_valor_active(a),.chord_trigger=w_chord_trigger(a)
 #endif
     };
 #if ML_WORLD_COMBAT && ML_WORLD_INPUT_VM
-    world_valor_resolve(a,&o);
+    world_chord_resolve(a,&o);
 #endif
     o.contact=world_contact(a);o.counter=world_counter_seen;
     /* 居合 GP 震动只在反击真的打中怪物时触发一次（counter 与 contact 同时成立）。 */
@@ -800,7 +818,7 @@ static unsigned world_update(void *a,const MLObservation *b)
     if(world.actor!=(u32)(uptr)a||world.epoch!=o.base.epoch){
         world_normal_gauge_tenths=0;
 #if ML_WORLD_COMBAT && ML_WORLD_INPUT_VM
-        valor_pending.actor=0;valor_pending.native=0;
+        chord_pending.actor=0;chord_pending.native=0;chord_pending.trigger=0;
 #endif
         world_physics_end(a);world_cleanup(a);world_regen=world_helm_regen=world_regen_fraction=world_armor=0;
         world_follow_clear();

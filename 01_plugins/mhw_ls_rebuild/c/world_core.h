@@ -29,7 +29,7 @@ typedef struct {
     unsigned quick_skill;
 #endif
 #if ML_WORLD_COMBAT && ML_WORLD_INPUT_VM
-    unsigned valor,valor_move;
+    unsigned valor,valor_move,chord_trigger;
 #endif
 } WObservation;
 typedef struct {
@@ -95,6 +95,10 @@ enum { W_VALOR_SPIRIT_III=0x74, W_VALOR_SPIRIT_III_DASH=0x87,
  * full gauge, so Helm Breaker debits 100 units = 10%. Motion values are not
  * touched by this cost. */
 enum { W_VALOR_FULL_GAUGE=1000, W_VALOR_HELM_COST=100 };
+#if ML_WORLD_COMBAT && ML_WORLD_INPUT_VM
+/* Native request held while a World chord completes. */
+enum { W_CHORD_VALOR=1, W_CHORD_AERIAL=2 };
+#endif
 /* Iai Spirit Slash counter-detector lifetime in seconds. The source shell is
  * 0.2s (12 frames at 60fps); 0.30 widens the perfect-counter window to 18
  * frames. Override at build time with -DW_ISS_COUNTER_WINDOW=<float>. The
