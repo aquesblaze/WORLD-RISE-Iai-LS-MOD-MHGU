@@ -153,6 +153,60 @@ unsigned w_guild_source(unsigned state,unsigned action,unsigned motion)
     if(slot>=127&&slot<=131)return w_source(motion);
     return 0;
 }
+#if ML_WORLD_COMBAT && ML_WORLD_INPUT_VM
+/* Native Valor strike/recovery clips. Valor actions have no World source, so
+ * their cancel windows are recorded here instead of inventing TIML permissions.
+ * The rows mirror the verified Valor controller windows; a chord is accepted
+ * once the native opener's guard/strike window has opened, not before it. */
+static unsigned w_valor_cancel_frame(unsigned action,unsigned motion)
+{
+    static const unsigned char cuts[][3]={
+        {86,190,32},{86,184,22},{87,130,38},{99,103,38},{100,129,50},{101,128,50},
+        {93,103,38},{94,103,38},{95,129,50},{96,129,50},{97,128,50},{98,128,50},
+        {110,103,38},{111,129,50},{112,128,50},{113,103,38},{114,129,50},{115,128,50},
+        {120,103,38},{121,103,38},{122,103,38},{123,129,50},{124,129,50},{125,129,50},
+        {126,128,50},{127,128,50},{128,128,50}
+    };
+    for(unsigned i=0;i<sizeof(cuts)/sizeof(cuts[0]);++i)
+        if(action==cuts[i][0]&&motion==0x500u+cuts[i][1])return cuts[i][2];
+    return 0;
+}
+unsigned w_valor_chord(unsigned state,unsigned action,unsigned motion,float frame,unsigned held)
+{
+    unsigned move=held==(ML_R|ML_B)?W_SHEATHE:
+                  held==(ML_R|ML_A)?W_FORESIGHT:
+                  held==(ML_R|ML_X)?W_THRUST:0;
+    if(!move)return 0;
+    if((state==1||state==2)&&action<=5)return move==W_FORESIGHT?0:move;
+    if(state!=16)return 0;
+    /* Accept the partner button during the first frames of the native opener,
+     * whichever button arrived first. */
+    if(move==W_THRUST&&frame<=8&&
+       ((action==130&&motion==0x5c0)||((action==16||action==17)&&motion==0x568)||
+        (action<=3&&(motion==0x565||motion==0x566))))return move;
+    unsigned cut=w_valor_cancel_frame(action,motion);
+    if(cut)return frame>=cut?move:0;
+    static const unsigned char recovery[][3]={
+        {104,106,38},{23,106,44},{24,106,44},{105,108,95},{119,107,38},
+        {102,130,46},{103,131,46},{108,131,46},{109,131,46},{22,105,38},
+        {118,105,38},{143,103,76},{144,103,76},{130,192,44},{130,104,62},
+        {116,191,34},{116,185,22},{117,186,110},{134,190,32},{134,184,22},
+        {135,194,50},{135,185,22},{136,191,34},{136,185,22},{137,194,50},{137,185,22},
+        {138,191,34},{138,185,22},{139,194,50},{139,185,22},{140,191,34},{140,185,22},
+        {141,194,50},{141,185,22}
+    };
+    for(unsigned i=0;i<sizeof(recovery)/sizeof(recovery[0]);++i){
+        const unsigned char *row=recovery[i];
+        if(row[0]==action&&0x500u+row[1]==motion)return frame>=row[2]?move:0;
+    }
+    unsigned source=w_guild_source(state,action,motion);
+    if(!source)return 0;
+    const WEvent *e=w_event(source,frame);
+    if(!e)return 0;
+    WInput input=move==W_SHEATHE?WI_SHEATHE:move==W_FORESIGHT?WI_FORESIGHT:WI_THRUST;
+    return ((e->input[input.word]>>input.shift)&2)?move:0;
+}
+#endif
 unsigned w_foresight_stage(unsigned source,const WEvent *e)
 {
 #if ML_WORLD_QUICK_SHEATHE_RISE
@@ -273,7 +327,11 @@ WDecision w_leave(WState *s)
     s->move=s->bound=s->queued=0;s->source=s->slot=0;s->ground_node=s->main_source=0;
     s->follow_ready=s->iss_r_held=s->iss_r_clear=s->iss_b_held=0;
     s->iss_zr_frame=s->land_zr_wait=0;
-    s->native_chord=s->native_chord_wait=s->native_r_clear=s->adept_round_pending=0;return d;
+    s->native_chord=s->native_chord_wait=s->native_r_clear=s->adept_round_pending=0;
+#if ML_WORLD_COMBAT && ML_WORLD_INPUT_VM
+    s->valor_chord=s->valor_chord_wait=0;
+#endif
+    return d;
 }
 static WDecision enter(WState *s,const WObservation *o,unsigned move,unsigned mask)
 {
@@ -315,12 +373,21 @@ static WDecision enter(WState *s,const WObservation *o,unsigned move,unsigned ma
     }
     if(move==W_FORESIGHT){s->foresight_gauge=o->base.gauge>=10;d.gauge_clear=1;}
     if(move==W_DOWN&&o->rank)s->helm_cost_pending=1;
+#if ML_WORLD_COMBAT && ML_WORLD_INPUT_VM
+    /* Charge V-Gauge on Helm Breaker entry, independently of the deferred
+     * spirit-level payment below. Valor keeps blue spirit, so the rank debit
+     * alone is invisible; this is the actual player-facing cost. */
+    if(move==W_DOWN&&o->rank&&o->valor)d.valor_spend=W_VALOR_HELM_COST;
+#endif
     if(transfer){s->helm_cost_pending=1;s->helm_cost_seconds=.5f;}
     return d;
 }
 static WDecision combine(WDecision earned,WDecision next)
 {
     next.rank_delta+=earned.rank_delta;
+#if ML_WORLD_COMBAT && ML_WORLD_INPUT_VM
+    next.valor_spend+=earned.valor_spend;
+#endif
     if(earned.gauge_hold>next.gauge_hold)next.gauge_hold=earned.gauge_hold;
     next.gauge_clear|=earned.gauge_clear;next.gauge_fill|=earned.gauge_fill;
     if(earned.regen_seconds>next.regen_seconds)next.regen_seconds=earned.regen_seconds;

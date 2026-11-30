@@ -65,6 +65,11 @@ static void world_input_trace(void *a,const WObservation *o)
 /* Preserve a native solo request until its raw key has matured AND source
  * TIML permits execution. The raw-key clock already ran during recovery. */
 static struct {unsigned active,actor,epoch,motion,generation,action,flags,button,owner_action,owner_state;} world_r_gate;
+#if ML_WORLD_COMBAT && ML_WORLD_INPUT_VM
+/* A chord that arrived before GU submitted its native Valor request is held
+ * here until the next World update can enter the imported move. */
+static struct {unsigned actor,epoch,sample,move,mask;} valor_pending;
+#endif
 #include "world_hits.h"
 static unsigned world_bound,world_bound_actor,world_bound_action,world_last_sample;
 static float world_regen,world_helm_regen,world_regen_fraction;
@@ -300,6 +305,19 @@ static void world_pay(void *a,WDecision d)
                   (u32)((unsigned (*)(void *))(main_base+0x119ed80))(a),0);
         ((void (*)(void *,int))(main_base+0x119ed98))(a,d.rank_delta);
     }
+#if ML_WORLD_COMBAT && ML_WORLD_INPUT_VM
+    /* Valor Helm Breaker: spend V-Gauge through GU's own helper. Positive input
+     * is a cost (the reference Foresight passes 100 for 10%). Reuse the existing
+     * world_rank_pay event: argument4 packs gauge before<<16 | after, leaving
+     * arguments1-3 unchanged for existing parsers. */
+    if(d.valor_spend){
+        unsigned before=word(a,10128);
+        ((void (*)(void *,int))(main_base+0x2a3284))(a,(int)d.valor_spend);
+        log_event("world_rank_pay",(u32)(uptr)a,0,
+                  (u32)((unsigned (*)(void *))(main_base+0x119ed80))(a),
+                  (before<<16)|word(a,10128));
+    }
+#endif
     /* Native gauge subtraction can refuse during GU's no-cost timer. Foresight
      * spends the whole source gauge, including its full-gauge glow timer. */
     if(d.gauge_clear){put(a,0x2780,0);set_real(a,0x3334,0);}
@@ -381,6 +399,9 @@ static void world_commit(void *a,WDecision d)
         log_event("world_spirit_charge",(u32)(uptr)a,gauge_before,word(a,0x2780),world.spirit_paid);
 #endif
     if(d.kind==W_KEEP)return;
+#if ML_WORLD_COMBAT && ML_WORLD_INPUT_VM
+    valor_pending.actor=0;
+#endif
     world_idle_actor=0;
     if(d.kind==W_IDLE && world_bound && world_bound_actor==(u32)(uptr)a){
         world_idle_actor=a;world_idle_motion=u16(a,MOTION);world_idle_epoch=byte(a,AREA);
@@ -456,6 +477,25 @@ static unsigned world_request(void *a,unsigned state,unsigned action,unsigned fl
 {
     MLObservation raw=observe(a,0);w_keys_tick(&world.keys,&raw);
     if(world.actor!=(u32)(uptr)a||world.epoch!=byte(a,AREA)||(int16_t)u16(a,HP)<=0)return 0;
+#if ML_WORLD_INPUT_VM
+    /* Valor State gives R priority to its native guard/strike. Reserve an
+     * exact World chord before that request reaches the native handler. */
+    if(ml_valor_active(a)&&!world.move&&state==16&&(byte(a,DRAWN)&1)&&
+       !(word(a,AIR)&0x400)&&world_ready(a)){
+        unsigned move=held==(ML_R|ML_B)?W_SHEATHE:
+                      held==(ML_R|ML_A)?W_FORESIGHT:
+                      held==(ML_R|ML_X)?W_THRUST:0;
+        unsigned packet=w_guild_attack(action)||(action>=87&&action<=144);
+        unsigned mask=move==W_SHEATHE?ML_R|ML_B:
+                      move==W_FORESIGHT?ML_R|ML_A:ML_R|ML_X;
+        if(move&&packet&&!(world.consumed&mask)){
+            valor_pending.actor=(u32)(uptr)a;valor_pending.epoch=byte(a,AREA);
+            valor_pending.sample=sample_sequence;valor_pending.move=move;
+            valor_pending.mask=mask;
+            return 1;
+        }
+    }
+#endif
     if(world_floor_depth&&world_air_owner(a)&&state==64&&action==33)return 1;
     /* GU has already queried the floor at the new X/Z. Its normal snap
      * ends at 30 units; extend only the bound Foresight's ordinary fall. */
@@ -677,7 +717,20 @@ static unsigned world_update(void *a,const MLObservation *b)
 #if ML_WORLD_QUICK_SHEATHE_RISE
         ,.quick_skill=world_quick_skill
 #endif
+#if ML_WORLD_COMBAT && ML_WORLD_INPUT_VM
+        ,.valor=ml_valor_active(a)
+#endif
     };
+#if ML_WORLD_COMBAT && ML_WORLD_INPUT_VM
+    if(valor_pending.actor==(u32)(uptr)a&&valor_pending.epoch==o.base.epoch&&
+       sample_sequence-valor_pending.sample<=2&&o.alive&&o.drawn&&o.grounded&&
+       o.resources_ready&&(o.base.held&valor_pending.mask)==valor_pending.mask)
+        o.valor_move=valor_pending.move;
+    if(valor_pending.actor&&(!o.valor_move||valor_pending.actor!=(u32)(uptr)a||
+       valor_pending.epoch!=o.base.epoch||sample_sequence-valor_pending.sample>2||
+       !o.alive||!o.drawn||!o.grounded||!o.resources_ready||
+       (o.base.held&valor_pending.mask)!=valor_pending.mask))valor_pending.actor=0;
+#endif
     o.contact=world_contact(a);o.counter=world_counter_seen;
     /* 居合 GP 震动只在反击真的打中怪物时触发一次（counter 与 contact 同时成立）。 */
     if(world.move==W_BIG&&world.counter_success&&world.hit_success){
@@ -691,6 +744,9 @@ static unsigned world_update(void *a,const MLObservation *b)
         log_event("world_contact",(u32)(uptr)a,world.source,word(a,0x30d0),word(a,0x30cc));}
     if(world.actor!=(u32)(uptr)a||world.epoch!=o.base.epoch){
         world_normal_gauge_tenths=0;
+#if ML_WORLD_COMBAT && ML_WORLD_INPUT_VM
+        valor_pending.actor=0;
+#endif
         world_physics_end(a);world_cleanup(a);world_regen=world_helm_regen=world_regen_fraction=world_armor=0;
         world_follow_clear();
     }

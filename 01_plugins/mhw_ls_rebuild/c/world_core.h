@@ -28,10 +28,16 @@ typedef struct {
 #if ML_WORLD_QUICK_SHEATHE_RISE
     unsigned quick_skill;
 #endif
+#if ML_WORLD_COMBAT && ML_WORLD_INPUT_VM
+    unsigned valor,valor_move;
+#endif
 } WObservation;
 typedef struct {
     unsigned kind,move,source,slot,native_action,heading;
     int rank_delta,gauge_delta;
+#if ML_WORLD_COMBAT && ML_WORLD_INPUT_VM
+    unsigned valor_spend;
+#endif
     unsigned gauge_clear,gauge_fill,regen_seconds,gauge_hold;
     unsigned motion_contract;
     unsigned native_flags; /* explicit request flags;0 keeps the legacy mapping */
@@ -84,6 +90,11 @@ enum { W_VALOR_SPIRIT_III=0x74, W_VALOR_SPIRIT_III_DASH=0x87,
 #ifndef W_HELM_PART_LAST
 #define W_HELM_PART_LAST 1.5f
 #endif
+/* Valor V-Gauge: actor+10128, spent through the native helper at
+ * main_base+0x2a3284. The reference Foresight cost is 100 units = 10% of a
+ * full gauge, so Helm Breaker debits 100 units = 10%. Motion values are not
+ * touched by this cost. */
+enum { W_VALOR_FULL_GAUGE=1000, W_VALOR_HELM_COST=100 };
 /* Iai Spirit Slash counter-detector lifetime in seconds. The source shell is
  * 0.2s (12 frames at 60fps); 0.30 widens the perfect-counter window to 18
  * frames. Override at build time with -DW_ISS_COUNTER_WINDOW=<float>. The
@@ -124,6 +135,9 @@ typedef struct {
     unsigned land_zr_wait; /* landing solo-ZR chord grace countdown */
     /* Native-only Spirit III / Reckoning chords (no World source/TIML window). */
     unsigned native_chord,native_chord_wait,native_r_clear,adept_round_pending;
+#if ML_WORLD_COMBAT && ML_WORLD_INPUT_VM
+    unsigned valor_chord,valor_chord_wait;
+#endif
     /* Sakura Slash I follow-up: 0 off, 1 waiting for the native chain,
      * 2 playing. The native art raises the spirit level; the follow-up turns
      * that into a one-level cost, paid on the frame the chain starts so the
@@ -151,6 +165,9 @@ unsigned w_foresight_stage(unsigned source,const WEvent *event);
 unsigned w_action(unsigned move);
 unsigned w_guild_attack(unsigned action);
 unsigned w_guild_source(unsigned state,unsigned action,unsigned motion);
+#if ML_WORLD_COMBAT && ML_WORLD_INPUT_VM
+unsigned w_valor_chord(unsigned state,unsigned action,unsigned motion,float frame,unsigned held);
+#endif
 unsigned w_guild_spirit_opener(unsigned action,unsigned motion,unsigned previous);
 unsigned w_private(unsigned state,unsigned action);
 void w_reset(WState *s);

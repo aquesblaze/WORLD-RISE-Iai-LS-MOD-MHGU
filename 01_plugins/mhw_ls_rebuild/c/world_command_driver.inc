@@ -154,6 +154,15 @@ static void world_guild_chords(WState *s,unsigned held,const uint32_t *permissio
 static WDecision world_command_step(WState *s,const WObservation *o,unsigned source,const WEvent *event)
 {
     const MLObservation *b=&o->base;
+#if ML_WORLD_COMBAT && ML_WORLD_INPUT_VM
+    /* A chord reserved in world_request() owns this update. The native Valor
+     * request was already swallowed, so no TIML window is needed here. */
+    if(o->valor&&!s->move&&o->valor_move){
+        unsigned mask=o->valor_move==W_SHEATHE?ML_R|ML_B:
+                      o->valor_move==W_FORESIGHT?ML_R|ML_A:ML_R|ML_X;
+        return enter(s,o,o->valor_move,mask);
+    }
+#endif
     /* The landing follow-up needs a ZR edge that is separate from the ZR used
      * to start the Helm dive. Track how long the button has been released and
      * keep this sample's armed state before consuming the new press. */
@@ -218,6 +227,22 @@ static WDecision world_command_step(WState *s,const WObservation *o,unsigned sou
         s->controls=(WControls){0};s->gu_chord_wait=0;s->adept_round_pending=0;
         return (WDecision){0};
     }
+#if ML_WORLD_COMBAT && ML_WORLD_INPUT_VM
+    /* Valor action/motion IDs have no World source. Accept the same chord once
+     * its native recovery has opened, so a late partner button still works. */
+    if(o->valor&&!s->move&&o->grounded){
+        unsigned vm=w_valor_chord(o->state,b->native_action,b->motion,b->animation_frame,b->held);
+        if(vm){
+            if(vm==s->valor_chord){
+                if(++s->valor_chord_wait>=3){
+                    unsigned mask=vm==W_SHEATHE?ML_R|ML_B:
+                                  vm==W_FORESIGHT?ML_R|ML_A:ML_R|ML_X;
+                    return enter(s,o,vm,mask);
+                }
+            }else{s->valor_chord=vm;s->valor_chord_wait=0;}
+        }else{s->valor_chord=0;s->valor_chord_wait=0;}
+    }else{s->valor_chord=0;s->valor_chord_wait=0;}
+#endif
     /* 循环纳刀按需求移除（纳刀原则参照「还原世界 v1.1」）：
      * 居合/纳刀结束后不再用 R+B 直接接纳刀，特殊纳刀只走源 TIML 的正常窗口，
      * 空中气刃落地那条保留；纳刀内仍需新按 R 才转大居合。 */

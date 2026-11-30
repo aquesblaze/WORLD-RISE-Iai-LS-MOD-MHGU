@@ -82,6 +82,14 @@ static int ls_style(void *a)
     if(!a||word(a,0)!=main_base+VT||!(word(a,0x13cc)&1))return -1;
     return ((int (*)(void *))(main_base+0x268818))(a);
 }
+#if ML_WORLD_COMBAT && ML_WORLD_INPUT_VM
+/* Valor State flag. The bit lives on the hunter actor and is set only while
+ * the V-Gauge is lit, so it avoids depending on the style-id enumeration. */
+static unsigned ml_valor_active(void *a)
+{
+    return a&&(word(a,10056)&0x400000u)!=0;
+}
+#endif
 static unsigned local_ls(void *a)
 {
     int style=ls_style(a);

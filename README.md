@@ -40,7 +40,7 @@ A normal build without `ML_WORLD_QUICK_SHEATHE_RISE` keeps the original Akumi v1
 ## Installation
 
 1. Copy the `Rise-LS-MHGU` folder into the game's `mods/` directory.
-2. Use Long Sword in any Hunter Style except Valor.
+2. Use Long Sword in any Hunter Style, including Valor. During Valor State the `ZR/R + B/A/X` chords are reserved before the native parry, so Special Sheathe, Foresight Slash, and Spirit Thrust still work with a full V-Gauge. Spirit Helm Breaker spends 10% of a full V-Gauge in Valor State; its motion values are unchanged.
 
 Do not stack this mod with another Long Sword Mod or duplicate plugin build.
 

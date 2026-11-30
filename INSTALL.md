@@ -43,6 +43,8 @@ mods/RISE-LS-MHGU-ZR-VERSION-V1.0/
 4. Aktifkan mod tersebut di Recomp. Nonaktifkan varian lain dan mod Long Sword lain.
 5. Jalankan game. Pakai Long Sword seperti biasa; tidak perlu memilih gaya khusus.
 
+Valor juga didukung: saat V-Gauge penuh, chord `ZR/R + B/A/X` ditahan sebelum parry native, jadi Special Sheathe, Foresight Slash, dan Spirit Thrust tetap bisa dipakai. Spirit Helm Breaker mengonsumsi 10% V-Gauge penuh saat Valor aktif; motion value tidak diubah.
+
 ## Kontrol
 
 ### Varian ZR
@@ -129,6 +131,8 @@ mods/RISE-LS-MHGU-ZR-VERSION-V1.0/
 
 4. Enable the mod in Recomp. Disable the other variant and any other Long Sword mod.
 5. Launch the game. Use Long Sword normally; no special style selection is required.
+
+Valor is supported too: while the V-Gauge is active, the `ZR/R + B/A/X` chords are reserved ahead of the native parry, so Special Sheathe, Foresight Slash, and Spirit Thrust keep working. Spirit Helm Breaker spends 10% of a full V-Gauge in Valor State; its motion values are unchanged.
 
 ### Controls
 
