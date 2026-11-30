@@ -1,6 +1,32 @@
 CHANGELOG - MHGU Long Sword (World-style rebuild)
+
+============================================================
+v1.1 - 2026-11-30
+============================================================
+Semua perubahan sejak tag v1.0:
+
+- a420a9e: struktur folder rilis diperbaiki agar menyertakan `romfs/`.
+- d2f102c: dukungan gaya Valor; Helm Breaker memakai 10% V-Gauge penuh.
+- 751761a: parry native Valor ditahan singkat jika chord Rise masuk lebih dulu.
+- dff6fb7: chord Rise dipesan sebelum Aerial vault; `B` saja tetap vault native.
+- 42a575f: panduan instalasi dan label kontrol Valor diperbarui.
+- 754a988: MV Helm Breaker menjadi 10/14/18; part modifier tetap 0.0/0.0/1.5.
+
+Build rilis:
+- ZR NRO SHA256 : 1d4f2beacfaf50513f2bd4f7d2472899d5cd23f7a08077b9ddd547eb1d56fe22
+- R  NRO SHA256 : a02f020d5285f449e97fd44f99a3f7c600a592aa3c2c808f997c88168ff3db70
+- ARC aktif tidak berubah (w07.arc): 141af4405d501dd3a2aabe1d6c821ba2e246dc23746a23c36ec2030fcd8f4b3e
+- Build normal tanpa flag tetap: b58896160e163925ebe300b40fc41384675871737084790137eb8db2064f7b40
+- NRO tracked tetap: 1868d3e030141896a9451c7f0a8f49da5a7eb84d8751d42568d5ef23d68ee3ee
+
+Catatan: replay request vault Aerial dihapus karena merusak animasi. Pada Aerial,
+tekan R/ZR lebih dulu atau bersamaan dengan B untuk Special Sheathe.
+
+============================================================
+Riwayat eksperimen sebelumnya
+============================================================
 Tanggal: 2026-11-25
-Build terakhir: quick-rise-slot249-110to100-15e64258
+Build terakhir saat itu: quick-rise-slot249-110to100-15e64258
 
 ============================================================
 EKSPERIMEN (Quick Special Sheathe, source 0x5EE / slot 251)

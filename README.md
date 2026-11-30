@@ -4,7 +4,7 @@
 
 This project is a **fork of Akumi-xu v1.1** ([MHW-Long-Sword-Moveset-for-MHGU](https://github.com/Akumi-xu/MHW-Long-Sword-Moveset-for-MHGU)). Its goal is to recreate the **Monster Hunter Rise Long Sword experience** inside **Monster Hunter Generations Ultimate (MHGU) Recomp** by porting Rise-style animations, timing, and weapon handling into the existing Akumi-xu moveset.
 
-This is an experimental, work-in-progress fork. It works with **all Hunter Styles** (Guild, Striker, Adept, Aerial, Valor, Alchemy).
+This is an experimental, work-in-progress fork. It works with **all Hunter Styles** (Guild, Striker, Adept, Aerial, Valor, Alchemy). The current release is **v1.1**.
 
 ## Implemented Features
 
@@ -41,7 +41,7 @@ A normal build without `ML_WORLD_QUICK_SHEATHE_RISE` keeps the original Akumi v1
 
 1. Open the MHGU Recomp data folder that contains `mods/`.
 2. Back up or move any old/other Long Sword mod out of `mods/`.
-3. Extract the `RISE-LS-MHGU-ZR-VERSION-V1.0` folder (ZR variant) or `RISE-LS-MHGU-R-VERSION-V1.0` folder (R variant) into `mods/`.
+3. Extract the `RISE-LS-MHGU-ZR-VERSION-V1.1` folder (ZR variant) or `RISE-LS-MHGU-R-VERSION-V1.1` folder (R variant) into `mods/`.
 
 Do not stack this mod with another Long Sword Mod or duplicate plugin build.
 
