@@ -4,7 +4,7 @@
 
 This project is a **fork of Akumi-xu v1.1** ([MHW-Long-Sword-Moveset-for-MHGU](https://github.com/Akumi-xu/MHW-Long-Sword-Moveset-for-MHGU)). Its goal is to recreate the **Monster Hunter Rise Long Sword experience** inside **Monster Hunter Generations Ultimate (MHGU) Recomp** by porting Rise-style animations, timing, and weapon handling into the existing Akumi-xu moveset.
 
-This is an experimental, work-in-progress fork. It works with **all Hunter Styles** (Guild, Striker, Adept, Aerial, Valor, Alchemy). The ready-to-install bundle is under `Rise-LS-MHGU/`.
+This is an experimental, work-in-progress fork. It works with **all Hunter Styles** (Guild, Striker, Adept, Aerial, Valor, Alchemy).
 
 ## Implemented Features
 
@@ -39,8 +39,9 @@ A normal build without `ML_WORLD_QUICK_SHEATHE_RISE` keeps the original Akumi v1
 
 ## Installation
 
-1. Copy the `Rise-LS-MHGU` folder into the game's `mods/` directory.
-2. Use Long Sword in any Hunter Style, including Valor. During Valor State the `ZR/R + B/A/X` chords are reserved before the native parry, so Special Sheathe, Foresight Slash, and Spirit Thrust still work with a full V-Gauge. Spirit Helm Breaker spends 10% of a full V-Gauge in Valor State; its motion values are unchanged. `R/ZR` may be pressed first: its native Valor parry is held for a few frames while waiting for `B/A/X`, then replayed if no partner follows. In Aerial Style, press `R/ZR` first or together with `B`; a bare `B` remains the native vault.
+1. Open the MHGU Recomp data folder that contains `mods/`.
+2. Back up or move any old/other Long Sword mod out of `mods/`.
+3. Extract the `RISE-LS-MHGU-ZR-VERSION-V1.0` folder (ZR variant) or `RISE-LS-MHGU-R-VERSION-V1.0` folder (R variant) into `mods/`.
 
 Do not stack this mod with another Long Sword Mod or duplicate plugin build.
 

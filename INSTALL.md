@@ -52,7 +52,7 @@ Valor juga didukung: saat V-Gauge penuh, chord `ZR/R + B/A/X` ditahan sebelum pa
 - `ZR + B` — Special Sheathe
 - `ZR + X` — Spirit Thrust
 - Setelah Special Sheathe: `X` — Small Iai, `ZR` — Big Iai
-- Setelah Iai Spirit Slash counter sukses: `ZR+B`, `ZR+A`, `ZR+X`, atau `ZR → ZR` — Spirit Blade III → Spirit Reckoning
+- Setelah Iai Spirit Slash counter sukses: `ZR+B`, `ZR+A`, `ZR+X`, atau `ZR → ZR` — Valor Spirit Blade III → Spirit Reckoning Slash
 
 ### Varian R
 Sama seperti di atas, tetapi `ZR` diganti `R`:
@@ -141,7 +141,7 @@ Valor is supported too: while the V-Gauge is active, the `ZR/R + B/A/X` chords a
 - `ZR + B` — Special Sheathe
 - `ZR + X` — Spirit Thrust
 - After Special Sheathe: `X` — Small Iai, `ZR` — Big Iai
-- After a successful Iai Spirit Slash counter: `ZR+B`, `ZR+A`, `ZR+X`, or `ZR → ZR` — Spirit Blade III → Spirit Reckoning
+- After a successful Iai Spirit Slash counter: `ZR+B`, `ZR+A`, `ZR+X`, or `ZR → ZR` — Valor Spirit Blade III → Spirit Reckoning Slash
 
 #### R variant
 Same as above, but `ZR` is replaced with `R`:
