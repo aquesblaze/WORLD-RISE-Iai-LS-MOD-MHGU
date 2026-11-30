@@ -66,18 +66,17 @@ enum { W_VALOR_SPIRIT_III=0x74, W_VALOR_SPIRIT_III_DASH=0x87,
 #ifndef W_ISS_DAMAGE_SCALE
 #define W_ISS_DAMAGE_SCALE 0.30f
 #endif
-/* Helm Breaker rebalance: motion value per hit is 8/10/15 for white/yellow/
- * red. The generated HDP already carries these values; the plugin patches the
- * old source values (10/15/25, or the earlier 7/10/13 ARC) at dispatch so a
- * stale deployed ARC agrees too. Override with -DW_HELM_<TIER>_MV=<n>. */
+/* Helm Breaker rebalance: motion value per hit is 10/14/18 for white/yellow/
+ * red. The deployed ARC still carries 8/10/15, so the plugin forces these
+ * values at dispatch. Override with -DW_HELM_<TIER>_MV=<n>. */
 #ifndef W_HELM_WHITE_MV
-#define W_HELM_WHITE_MV 8u
+#define W_HELM_WHITE_MV 10u
 #endif
 #ifndef W_HELM_YELLOW_MV
-#define W_HELM_YELLOW_MV 10u
+#define W_HELM_YELLOW_MV 14u
 #endif
 #ifndef W_HELM_RED_MV
-#define W_HELM_RED_MV 15u
+#define W_HELM_RED_MV 18u
 #endif
 /* Helm Breaker part-break modifier by hit ordinal: hits1-3, hits4-6, hit7.
  * Only the seventh hit breaks parts (1.5); the first six do not (0.0). */
