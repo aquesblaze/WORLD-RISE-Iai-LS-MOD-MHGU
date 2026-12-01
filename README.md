@@ -54,7 +54,9 @@ The same flag also pins the resting camera FOV during Sakura Slash, so its nativ
 
 Small ledges no longer interrupt Special Sheathe, Iai Slash, or Iai Spirit Slash within the allowed 120-unit drop, and the weapon follows the scabbard's authored mount while the native Special Sheathe timeout clip plays.
 
-The packaged variant is `variants/zr_art_sheathe/romfs`; its NRO SHA256 is `8b18f1aae7e37d47b621a90b9a0caa9654f37ed849a5a3d98fd3171ef6037ab0`.
+Spirit Thrust keeps its original motion value and deals HP damage without building flinch or tail-sever damage; the 1.4× speed change is not applied.
+
+The packaged variant is `variants/zr_art_sheathe/romfs`; its NRO SHA256 is `c88b5ef8f046a904690ed980096e8905b0b8724e5d751bfe2df391ff0aa06490`.
 
 A normal build without these experimental flags keeps hash `b58896160e163925ebe300b40fc41384675871737084790137eb8db2064f7b40`.
 

@@ -1197,6 +1197,13 @@ static unsigned world_install(void)
     forge_hook_create((void *)(main_base+0x16bb38),(void *)world_player_query,(void **)&world_original_player_query);
     forge_hook_create((void *)(main_base+0x16c0c0),(void *)world_monster_query,(void **)&world_original_monster_query);
     forge_hook_create((void *)(main_base+0x170968),(void *)world_monster_damage,(void **)&world_original_monster_damage);
+#if ML_WORLD_ART_SHEATHE_BUFFER
+    forge_hook_create((void *)(main_base+0x98ae4),(void *)world_thrust_hp_sum,&world_original_hp_sum);
+    if(!world_original_hp_sum)return 0;
+    forge_hook_create((void *)(main_base+0x9d8b4),(void *)world_damage_event,(void **)&world_original_damage_event);
+    forge_hook_create((void *)(main_base+0x9dbf8),(void *)world_mount_damage,(void **)&world_original_mount_damage);
+    if(!world_original_damage_event||!world_original_mount_damage)return 0;
+#endif
     forge_hook_create((void *)(main_base+0x474674),(void *)world_shell_position,(void **)&world_original_shell_position);
     forge_hook_create((void *)(main_base+0x17260c),(void *)world_attack_shapes,(void **)&world_original_attack_shapes);
     forge_hook_create((void *)(main_base+0x23d80),(void *)world_camera,(void **)&world_original_camera);

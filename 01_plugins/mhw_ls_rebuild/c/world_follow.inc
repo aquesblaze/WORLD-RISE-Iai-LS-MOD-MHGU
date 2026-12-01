@@ -32,6 +32,70 @@ static float world_elapsed;
 static u32 (*world_original_monster_query)(void *,void *,void *);
 typedef void (*WMonsterDamage)(void *,void *,void *,void *,void *,void *,void *);
 static void (*world_original_monster_damage)(void *,void *,void *,void *,void *,void *,void *,void *);
+#if ML_WORLD_ART_SHEATHE_BUFFER
+/* Spirit Thrust: keep HP damage, but suppress flinch/tail-sever side effects. */
+static void *world_thrust_damage_target;
+static void (*world_original_damage_event)(void *,unsigned,unsigned,int,int,unsigned);
+static void (*world_original_mount_damage)(void *,void *,unsigned,unsigned);
+static void *world_original_hp_sum;
+static struct {void *target,*work;int damage;float expires;} world_thrust_damage[10];
+
+static void world_queue_thrust_hp(void *target,void *work,int amount)
+{
+    if(!amount)return;
+    unsigned slot=10;
+    for(unsigned i=0;i<10;++i){
+        if(world_thrust_damage[i].target==target){slot=i;break;}
+        if(slot==10&&(!world_thrust_damage[i].target||world_thrust_damage[i].expires<world_elapsed))slot=i;
+    }
+    if(slot==10)return;
+    if(world_thrust_damage[slot].target==target&&world_thrust_damage[slot].work==work&&
+       world_thrust_damage[slot].expires>=world_elapsed)
+        amount+=world_thrust_damage[slot].damage;
+    world_thrust_damage[slot].target=target;
+    world_thrust_damage[slot].work=work;
+    world_thrust_damage[slot].damage=amount;
+    world_thrust_damage[slot].expires=world_elapsed+.5f;
+}
+
+static __attribute__((used,noinline)) uint64_t world_thrust_hp_total(void *target,int total)
+{
+    for(unsigned i=0;i<10;++i){
+        if(world_thrust_damage[i].target!=target)continue;
+        if(world_thrust_damage[i].expires>=world_elapsed&&
+           (uptr)world_thrust_damage[i].work==word(target,0x1428))
+            total+=world_thrust_damage[i].damage;
+        world_thrust_damage[i].target=0;
+        break;
+    }
+    return ((uint64_t)(uptr)world_original_hp_sum<<32)|(u32)total;
+}
+
+static __attribute__((naked)) void world_thrust_hp_sum(void)
+{
+    __asm__ volatile(
+        "push {r0-r3,r12,lr}\n"
+        "mov r0,r9\n"
+        "mov r1,r6\n"
+        "bl world_thrust_hp_total\n"
+        "mov r6,r0\n"
+        "str r1,[sp,#16]\n"
+        "pop {r0-r3,r12,lr}\n"
+        "bx r12\n");
+}
+
+static void world_damage_event(void *target,unsigned part,unsigned event,int damage,int extra,unsigned type)
+{
+    if(target!=world_thrust_damage_target)
+        world_original_damage_event(target,part,event,damage,extra,type);
+}
+
+static void world_mount_damage(void *target,void *part,unsigned damage,unsigned type)
+{
+    if(target!=world_thrust_damage_target)
+        world_original_mount_damage(target,part,damage,type);
+}
+#endif
 static unsigned world_owned_shell_attack(void *attack);
 static unsigned world_primary_helm(void *attack)
 {
@@ -72,6 +136,33 @@ static void world_monster_damage(void *manager,void *attack,void *target,void *p
      * World COL82 is a zero-damage sampler; only its delayed shells hurt.
      * Change the type after native collision filtering, then restore it before
      * returning to that pass. All other attacks retain their native path. */
+#if ML_WORLD_ART_SHEATHE_BUFFER
+    if(world.move==W_THRUST&&world_owns_weapon_hit(attack)){
+        void *work=(void *)(uptr)word(target,0x1428);
+        if(work){
+            uint16_t *queued=(uint16_t *)((uptr)work+0x488);
+            uint16_t before[32];
+            for(unsigned i=0;i<32;++i)before[i]=queued[i];
+
+            void *previous_target=world_thrust_damage_target;
+            unsigned id=u16(attack,0x34);
+            u32 cut=word(attack,0x40)&2u;
+            world_thrust_damage_target=target;
+            put(attack,0x40,word(attack,0x40)&~2u);
+            world_original_monster_damage(manager,attack,target,point,v1,v2,part,shape);
+            if(u16(attack,0x34)==id)put(attack,0x40,word(attack,0x40)|cut);
+            world_thrust_damage_target=previous_target;
+
+            if((uptr)work==word(target,0x1428)){
+                int damage=0;
+                for(unsigned i=0;i<8;++i)damage+=(int16_t)(queued[i]-before[i]);
+                for(unsigned i=0;i<32;++i)queued[i]=before[i];
+                world_queue_thrust_hp(target,work,damage);
+            }
+            return;
+        }
+    }
+#endif
     unsigned helm=world_primary_helm(attack);
     if(!helm){
         world_original_monster_damage(manager,attack,target,point,v1,v2,part,shape);
