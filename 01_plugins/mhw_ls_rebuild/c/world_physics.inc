@@ -88,10 +88,23 @@ static void world_physics_tick(void *a)
         log_event(initial?"world_dive":"world_dive_resume",(u32)(uptr)a,(u32)real(a,FRAME),word(a,0x44),word(a,0x10f0));
     }
 }
+#if ML_WORLD_ART_SHEATHE_BUFFER
+/* Private grounded moves that may still cross GU's small step-down. The
+ * native floor query must keep the bound clip instead of cancelling it. */
+static unsigned world_step_down_move(void)
+{
+    return world.move==W_FORESIGHT||world.move==W_SHEATHE||
+        world.move==W_SMALL||world.move==W_BIG;
+}
+#endif
 static u32 world_floor(void *a,u32 b,u32 c,u32 d)
 {
     unsigned owned=local_ls(a)&&world.actor==(u32)(uptr)a&&world.move&&
         world.epoch==byte(a,AREA)&&(world_air_owner(a)||world.move==W_FORESIGHT);
+#if ML_WORLD_ART_SHEATHE_BUFFER
+    owned|=local_ls(a)&&world.actor==(u32)(uptr)a&&world.move&&
+        world.epoch==byte(a,AREA)&&world_step_down_move();
+#endif
     if(!owned)return world_original_floor(a,b,c,d);
     world_physics_tick(a);++world_floor_depth;
     u32 result=world_original_floor(a,b,c,d);

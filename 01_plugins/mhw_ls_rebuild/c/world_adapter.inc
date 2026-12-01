@@ -578,9 +578,14 @@ static unsigned world_request(void *a,unsigned state,unsigned action,unsigned fl
 #endif
     if(world_floor_depth&&world_air_owner(a)&&state==64&&action==33)return 1;
     /* GU has already queried the floor at the new X/Z. Its normal snap
-     * ends at 30 units; extend only the bound Foresight's ordinary fall. */
+     * ends at 30 units; extend the bound Foresight, Special Sheathe and
+     * both Iai moves through the same small step-down. */
+#if ML_WORLD_ART_SHEATHE_BUFFER
+    if(world_floor_depth&&world_step_down_move()&&world_bound&&world_bound_actor==(u32)(uptr)a&&
+#else
     if(world_floor_depth&&world.move==W_FORESIGHT&&world_bound&&world_bound_actor==(u32)(uptr)a&&
-       u16(a,STATE)==16&&u16(a,ACTION)==w_action(W_FORESIGHT)&&u16(a,MOTION)==0x500+world.slot&&
+#endif
+       u16(a,STATE)==16&&u16(a,ACTION)==w_action(world.move)&&u16(a,MOTION)==0x500+world.slot&&
        state==4&&action==1){
         float floor=real(a,0x10f0),drop=real(a,0x44)-floor;
         if(drop>0&&drop<=120){

@@ -18,8 +18,13 @@ BELUM DIRILIS (setelah v1.1) - 2026-11-30
      memakai clip Rise 0x5FB (source306), tanpa skill memakai clip World lama.
    - Efek zoom lens native Sakura Slash dipin ke FOV diam selama aksi art,
      sehingga buffer ke Special Sheathe tidak meninggalkan kamera zoom-out.
+   - Ledge kecil tidak lagi memutus Special Sheathe, Iai Slash kecil, atau
+     Iai Spirit Slash dalam batas drop 120 unit; floor query native
+     mempertahankan clip aktif.
+   - Saat Special Sheathe timeout, pedang mengikuti mount sarung dari klip
+     native 0x5f6 sehingga pedang dan sarung tidak terpisah.
    - Varian ZR: variants/zr_art_sheathe/romfs, NRO SHA256
-     070ba5949871ec8c619bca1da40055d6fdf329c9a66af6f32f8e45e6ccf98341.
+     8b18f1aae7e37d47b621a90b9a0caa9654f37ed849a5a3d98fd3171ef6037ab0.
    - Relokasi PASS; build normal dan ZR/R lama tidak berubah.
 
 Build pasca-v1.1:

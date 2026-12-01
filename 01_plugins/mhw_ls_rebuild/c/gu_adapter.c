@@ -210,6 +210,12 @@ static unsigned attachment_pose(void *a,u32 role,float *out,u32 *joint,u32 *clos
     if(!clip)return 0;
     u32 n=(u32)frame;if(n>=clip->frames)n=clip->frames-1;
     *closed=ml_attachment_weapon_motion[clip->offset+n]==0;
+#if ML_WORLD_ART_SHEATHE_BUFFER
+    /* Special Sheathe timeout hands back to GU's native sheathe clip 0x5f6
+     * with the blade already seated. Follow the sheath's authored mount;
+     * sampling the sword's own wrist selector pulls the closed pair apart. */
+    if(motion==0x5f6&&*closed)role=10;
+#endif
     u32 selected=ml_attachment_selection[clip->offset+n][role-9];
     if(!selected)return 0;
     u32 next=n+1<clip->frames?n+1:n;

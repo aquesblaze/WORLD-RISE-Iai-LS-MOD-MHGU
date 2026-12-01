@@ -52,7 +52,9 @@ This transition uses the same skill rule as an ordinary R+B sheathe: Quick Sheat
 
 The same flag also pins the resting camera FOV during Sakura Slash, so its native lens pull-back cannot leave the camera stuck zoomed out when the art is cancelled into Special Sheathe.
 
-The packaged variant is `variants/zr_art_sheathe/romfs`; its NRO SHA256 is `070ba5949871ec8c619bca1da40055d6fdf329c9a66af6f32f8e45e6ccf98341`.
+Small ledges no longer interrupt Special Sheathe, Iai Slash, or Iai Spirit Slash within the allowed 120-unit drop, and the weapon follows the scabbard's authored mount while the native Special Sheathe timeout clip plays.
+
+The packaged variant is `variants/zr_art_sheathe/romfs`; its NRO SHA256 is `8b18f1aae7e37d47b621a90b9a0caa9654f37ed849a5a3d98fd3171ef6037ab0`.
 
 A normal build without these experimental flags keeps hash `b58896160e163925ebe300b40fc41384675871737084790137eb8db2064f7b40`.
 
