@@ -382,6 +382,12 @@ static WDecision enter(WState *s,const WObservation *o,unsigned move,unsigned ma
     if(transfer){s->helm_cost_pending=1;s->helm_cost_seconds=.5f;}
     return d;
 }
+#if ML_WORLD_ART_SHEATHE_BUFFER && ML_WORLD_INPUT_VM
+WDecision w_art_sheathe(WState *s,const WObservation *o)
+{
+    return enter(s,o,W_SHEATHE,ML_R|ML_B);
+}
+#endif
 static WDecision combine(WDecision earned,WDecision next)
 {
     next.rank_delta+=earned.rank_delta;

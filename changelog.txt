@@ -10,6 +10,18 @@ BELUM DIRILIS (setelah v1.1) - 2026-11-30
    - MV sumber 55/72/86 kini efektif 27.5/36/43 (total 106.5).
    - Foresight x1.3, Helm Breaker 10/14/18 dan part modifier tidak berubah.
 
+2. Buffer R+B ke Special Sheathe dari v1.2 Rise-Enhanced
+   - Flag baru ML_WORLD_ART_SHEATHE_BUFFER, default 0, butuh combat + input VM.
+   - Pre-input R+B sampai 30 frame saat Hunter Art ground, latch B 4 frame
+     sebelum R menyusul, eksekusi setelah recovery art via patch common_art.
+   - Transisi ini mengikuti skill Quick Sheathe seperti R+B biasa: ada skill
+     memakai clip Rise 0x5FB (source306), tanpa skill memakai clip World lama.
+   - Efek zoom lens native Sakura Slash dipin ke FOV diam selama aksi art,
+     sehingga buffer ke Special Sheathe tidak meninggalkan kamera zoom-out.
+   - Varian ZR: variants/zr_art_sheathe/romfs, NRO SHA256
+     070ba5949871ec8c619bca1da40055d6fdf329c9a66af6f32f8e45e6ccf98341.
+   - Relokasi PASS; build normal dan ZR/R lama tidak berubah.
+
 Build pasca-v1.1:
 - ZR NRO SHA256 : 01251751afd86700504dec5464bad8e735b8a33076f098b96fc6e751630262b3
 - R  NRO SHA256 : fd45fac64e5daaa9f552baf779cd753044e4382fcc74da39e20e5e6c29f985f2

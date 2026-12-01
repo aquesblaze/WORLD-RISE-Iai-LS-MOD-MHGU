@@ -35,7 +35,26 @@ cd 01_plugins/mhw_ls_rebuild
 ML_WORLD_COMBAT=1 ML_WORLD_INPUT_VM=1 ML_WORLD_PRESENTATION=1 ML_WORLD_QUICK_SHEATHE_RISE=1 cargo forge build --release
 ```
 
-A normal build without `ML_WORLD_QUICK_SHEATHE_RISE` keeps the original Akumi v1.1 behavior and hash.
+The Hunter Art → Special Sheathe pre-input buffer from v1.2 Rise-Enhanced is isolated behind:
+
+```sh
+ML_WORLD_ART_SHEATHE_BUFFER=1
+```
+
+It requires `ML_WORLD_COMBAT=1 ML_WORLD_INPUT_VM=1`. The ZR variant build:
+
+```sh
+cd 01_plugins/mhw_ls_rebuild
+ML_WORLD_COMBAT=1 ML_WORLD_INPUT_VM=1 ML_WORLD_PRESENTATION=1 ML_WORLD_QUICK_SHEATHE_RISE=1 ML_WORLD_ART_SHEATHE_BUFFER=1 cargo forge build --release
+```
+
+This transition uses the same skill rule as an ordinary R+B sheathe: Quick Sheathe skill selects the Rise `0x5FB` clip; without it, the older World clip is used.
+
+The same flag also pins the resting camera FOV during Sakura Slash, so its native lens pull-back cannot leave the camera stuck zoomed out when the art is cancelled into Special Sheathe.
+
+The packaged variant is `variants/zr_art_sheathe/romfs`; its NRO SHA256 is `070ba5949871ec8c619bca1da40055d6fdf329c9a66af6f32f8e45e6ccf98341`.
+
+A normal build without these experimental flags keeps hash `b58896160e163925ebe300b40fc41384675871737084790137eb8db2064f7b40`.
 
 ## Installation
 

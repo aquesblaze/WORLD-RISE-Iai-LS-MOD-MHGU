@@ -21,11 +21,16 @@ enum {VT=0x174cf64,STATE=0x2506,ACTION=0x250a,HEADING=0xfec,TARGET=0x14a0,
 static uptr main_base;
 static NativeCall original_weapon,original_common1,original_common2,original_request,virtual_request;
 static NativeLayer original_layer;
-#if ML_ANIMATION_PREVIEW || ML_WORLD_COMBAT
+#if ML_WORLD_ART_SHEATHE_BUFFER && ML_WORLD_INPUT_VM
+static NativeCall original_common_art;
+static PublicPatch patches[7];
+#elif ML_ANIMATION_PREVIEW || ML_WORLD_COMBAT
 static PublicPatch patches[6];
-static NativeCall original_equipment;
 #else
 static PublicPatch patches[4];
+#endif
+#if ML_ANIMATION_PREVIEW || ML_WORLD_COMBAT
+static NativeCall original_equipment;
 #endif
 static u32 patch_count,installed,submitting,update_depth,held,sample_sequence,pad_valid;
 static u32 bind_generation;static void *bind_actor;
@@ -578,6 +583,9 @@ static u32 request_hook(void *a,u32 state,u32 action,u32 flags)
      * another simulation sample or advancing any buffered-key timer. */
     ml_pad_read();
 #if ML_WORLD_COMBAT
+#if ML_WORLD_ART_SHEATHE_BUFFER && ML_WORLD_INPUT_VM
+    if(world_art_reserve_b(a,state,action,flags))return 0;
+#endif
     if(world_request(a,state,action,flags))return 0;
     /* Native roll requests outside a World decision also need the back-roll
      * facing arm; plugin-driven rolls are armed in world_pay() instead. */
@@ -649,6 +657,9 @@ static u32 update(void *a,u32 b,u32 c,u32 d,NativeCall original)
     if(!local_ls(a)){
         if(controller.actor==(u32)(uptr)a)ml_reset(&controller);
 #if ML_WORLD_COMBAT
+#if ML_WORLD_ART_SHEATHE_BUFFER && ML_WORLD_INPUT_VM
+        if(world_art_sheathe.actor==(u32)(uptr)a)world_art_sheathe=(WorldArtSheathe){0};
+#endif
         if(world.actor==(u32)(uptr)a){
             world_physics_end(a);world_cleanup(a);world_follow_clear();
             world_normal_gauge_tenths=0;
@@ -667,11 +678,19 @@ static u32 update(void *a,u32 b,u32 c,u32 d,NativeCall original)
         log_event("native_state",o.actor,o.native_action,o.motion,o.bind_generation);
     }
 #if ML_WORLD_COMBAT
+#if ML_WORLD_ART_SHEATHE_BUFFER && ML_WORLD_INPUT_VM
+    world_art_sheathe_input(a,&o);
+    if(world_art_sheathe_complete(a)){--update_depth;return 0;}
+#endif
     if(world_update(a,&o)){--update_depth;return 0;}
 #if ML_WORLD_INPUT_VM
     /* The source input VM owns ground requests. Keep unowned native
      * actions updating without also running the legacy GU queue layer. */
+#if ML_WORLD_ART_SHEATHE_BUFFER
+    --update_depth;return world_art_update(a,&o,b,c,d,original);
+#else
     --update_depth;return original(a,b,c,d);
+#endif
 #endif
 #endif
     MLCommand command=ml_step(&controller,&o);
@@ -707,6 +726,9 @@ static u32 update(void *a,u32 b,u32 c,u32 d,NativeCall original)
 static u32 weapon(void *a,u32 b,u32 c,u32 d){return update(a,b,c,d,original_weapon);}
 static u32 common1(void *a,u32 b,u32 c,u32 d){return update(a,b,c,d,original_common1);}
 static u32 common2(void *a,u32 b,u32 c,u32 d){return update(a,b,c,d,original_common2);}
+#if ML_WORLD_ART_SHEATHE_BUFFER && ML_WORLD_INPUT_VM
+static u32 common_art(void *a,u32 b,u32 c,u32 d){return update(a,b,c,d,original_common_art);}
+#endif
 static void restore(void)
 {
     for(u32 i=patch_count;i>0;--i){forge_patch_disable(&patches[i-1]);forge_patch_destroy(&patches[i-1]);}
@@ -751,6 +773,17 @@ u32 ml_install(u32 base)
     patches[5]=forge_patch_create((void *)poly,&poly_update,4,0);patch_count=6;
     if(patches[5].address)forge_patch_enable(&patches[5]);
     if(!patches[5].enabled){restore();return 0;}
+#endif
+#if ML_WORLD_ART_SHEATHE_BUFFER && ML_WORLD_INPUT_VM
+    /* Native f_482da8 dispatches the shared Hunter Art state 0x4000 here. */
+    volatile uptr *art_slot=vt+0x348/4;
+    if(*art_slot!=main_base+0x2e3528){restore();return 0;}
+    original_common_art=(NativeCall)*art_slot;
+    uptr art_detour=(uptr)common_art;
+    PublicPatch *art_patch=patches+patch_count++;
+    *art_patch=forge_patch_create((void *)art_slot,&art_detour,4,0);
+    if(art_patch->address)forge_patch_enable(art_patch);
+    if(!art_patch->enabled||*art_slot!=art_detour){restore();return 0;}
 #endif
     forge_hook_create((void *)(main_base+0x2ab670),(void *)request_hook,(void **)&original_request);
     if(!original_request){restore();return 0;}

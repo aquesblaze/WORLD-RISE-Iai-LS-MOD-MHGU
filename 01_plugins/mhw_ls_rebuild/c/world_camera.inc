@@ -24,6 +24,19 @@ static unsigned world_lens_helm_active,world_lens_helm_actor,world_lens_helm_epo
 static float world_lens_helm_deadline;
 static float world_lens_zoom,world_lens_tick;
 static unsigned world_lens_prev_move;
+#if ML_WORLD_ART_SHEATHE_BUFFER && ML_WORLD_INPUT_VM
+/* Sakura Slash carries a native lens pull-back that cannot finish when the
+ * art is cancelled early into Special Sheathe, leaving the camera zoomed out.
+ * Pin the resting FOV for the whole art instead; this is opt-in with the art
+ * sheathe buffer so the normal and ZR/R builds keep their stock lens. */
+static unsigned world_camera_sakura(unsigned state,unsigned action,unsigned motion)
+{
+    if(state!=16)return 0;
+    return action==W_ART_SAKURA_SLASH||action==W_ART_SAKURA_SWEEP||
+        action==W_ART_SAKURA_FINISH||(action>=55&&action<=57)||
+        (motion>=0x701&&motion<=0x703);
+}
+#endif
 static void world_lens_iss_start(void *a)
 {
     world_lens_iss_active=1;world_lens_iss_spawned=0;
@@ -159,6 +172,9 @@ static void world_camera(void *camera)
     unsigned lens_state=is_ls?u16(a,STATE):0,lens_action=is_ls?u16(a,ACTION):0;
     int lens_own=is_ls&&(w_private(lens_state,lens_action)||lens_action==30||
         (world.move&&world_bound&&world_bound_actor==(u32)(uptr)a&&lens_action==w_action(world.move)));
+#if ML_WORLD_ART_SHEATHE_BUFFER && ML_WORLD_INPUT_VM
+    if(is_ls&&world_camera_sakura(lens_state,lens_action,u16(a,MOTION)))lens_own=1;
+#endif
     static float lens_rest=50.0f,lens_last;
     static unsigned lens_stable,lens_tail;
     float lens_fov=real(camera,0x3c);

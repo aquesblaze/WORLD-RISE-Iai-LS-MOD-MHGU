@@ -12,6 +12,9 @@ fn main(){
     let input_vm=env::var("ML_WORLD_INPUT_VM").as_deref()==Ok("1");
     assert!(!input_vm||combat,"World input VM requires the combat build");
     println!("cargo:rerun-if-env-changed=ML_WORLD_INPUT_VM");
+    let art_sheathe=env::var("ML_WORLD_ART_SHEATHE_BUFFER").as_deref()==Ok("1");
+    assert!(!art_sheathe||(combat&&input_vm),"Hunter Art sheathe buffer requires the combat input VM");
+    println!("cargo:rerun-if-env-changed=ML_WORLD_ART_SHEATHE_BUFFER");
     let r_combos=env::var("ML_WORLD_R_COMBOS").as_deref()==Ok("1");
     assert!(!r_combos||(combat&&input_vm),"R combo layout requires the combat input VM");
     println!("cargo:rerun-if-env-changed=ML_WORLD_R_COMBOS");
@@ -53,6 +56,7 @@ fn main(){
             .arg(if attachments {"-DML_ATTACHMENT_PREVIEW=1"} else {"-DML_ATTACHMENT_PREVIEW=0"})
             .arg(if combat {"-DML_WORLD_COMBAT=1"} else {"-DML_WORLD_COMBAT=0"})
             .arg(if input_vm {"-DML_WORLD_INPUT_VM=1"} else {"-DML_WORLD_INPUT_VM=0"})
+            .arg(if art_sheathe {"-DML_WORLD_ART_SHEATHE_BUFFER=1"} else {"-DML_WORLD_ART_SHEATHE_BUFFER=0"})
             .arg(if r_combos {"-DML_WORLD_R_COMBOS=1"} else {"-DML_WORLD_R_COMBOS=0"})
             .arg(if audio_probe {"-DML_WORLD_AUDIO_PROBE=1"} else {"-DML_WORLD_AUDIO_PROBE=0"})
             .arg(if fx_probe {"-DML_WORLD_FX_PROBE=1"} else {"-DML_WORLD_FX_PROBE=0"})

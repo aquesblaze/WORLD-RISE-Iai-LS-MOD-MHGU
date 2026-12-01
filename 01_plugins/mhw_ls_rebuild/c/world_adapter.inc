@@ -768,6 +768,179 @@ static unsigned world_try_hunter_art(void *a,const WObservation *o)
     return 1;
 }
 #endif
+#if ML_WORLD_ART_SHEATHE_BUFFER && ML_WORLD_INPUT_VM
+/* Optional Rise-Enhanced feature: pre-input R+B during a grounded Hunter Art
+ * and enter Special Sheathe after the art's own recovery finishes. GU owns the
+ * art state and its cleanup; only the final recovery frame is flagged. */
+typedef struct {
+    u32 actor,epoch,family,sample,held,state,action;
+    float buffer,handoff;
+    float frame;
+    struct {u32 action,flags,back,heading;float wait;} native_b;
+} WorldArtSheathe;
+static WorldArtSheathe world_art_sheathe;
+
+static unsigned world_art_family(unsigned state,const MLObservation *o)
+{
+    unsigned action=o->native_action,bank=o->motion>>8;
+    if(state==16&&action==WORLD_RECKONING_ACTION&&o->motion==WORLD_RECKONING_MOTION)return action;
+    if(state==0x4000&&bank==6&&action>=1&&action<=16)return 0x100+action;
+    if(state!=16||bank!=7)return 0;
+    /* These native arts change action number before their final recovery. */
+    if((action>=51&&action<=54)||action==62)return 62;
+    if(action>=58&&action<=61)return 61;
+    if((action>=55&&action<=57)||action==90||action==91)return action;
+    return 0;
+}
+
+static void world_art_input_reset(const MLObservation *o)
+{
+    world_art_sheathe=(WorldArtSheathe){.actor=o->actor,.epoch=o->epoch,
+        .sample=o->sample_sequence,.held=pad_valid?o->held:0};
+}
+
+static unsigned world_art_handoff(void *a)
+{
+    unsigned state=u16(a,STATE),action=u16(a,ACTION);
+    /* A held stick can bind ordinary movement as soon as the art exits. */
+    return (state==1&&action==0)||(state==2&&action<=5);
+}
+
+static void world_art_sheathe_input(void *a,const MLObservation *o)
+{
+    WorldArtSheathe *s=&world_art_sheathe;
+    if(s->actor!=o->actor||s->epoch!=o->epoch)*s=(WorldArtSheathe){.actor=o->actor,.epoch=o->epoch};
+    if(!pad_valid||(int16_t)u16(a,HP)<=0||(word(a,AIR)&0x400)||world.move){
+        world_art_input_reset(o);return;
+    }
+    if(s->sample!=o->sample_sequence){
+        s->sample=o->sample_sequence;
+        float dt=o->simulation_delta;
+        if(!(dt>0&&dt<30))dt=1;
+        s->buffer-=dt;s->handoff-=dt;s->native_b.wait-=dt;
+    }
+    unsigned state=u16(a,STATE),family=world_art_family(state,o),previous=s->held;
+    if(family){
+        if(family!=s->family){s->buffer=0;s->native_b.action=0;}
+        s->family=family;s->state=state;s->action=o->native_action;
+        s->frame=o->animation_frame;s->handoff=WORLD_ART_HANDOFF;
+    }else if(!s->family||!(s->handoff>0||s->native_b.action)||!world_art_handoff(a)){
+        world_art_input_reset(o);return;
+    }
+    s->held=o->held;
+    if(o->held==(ML_R|ML_B)&&(previous!=(ML_R|ML_B)||s->buffer>0)){
+        s->buffer=WORLD_ART_BUFFER;s->native_b.action=0;
+    }else if((o->held&~(ML_R|ML_B))||(o->held==ML_B&&!(previous&ML_B)))s->buffer=0;
+}
+
+static unsigned world_art_in_recovery(void *a,const MLObservation *o)
+{
+    const unsigned action=o->native_action,motion=o->motion,phase=o->phase;
+    const float frame=o->animation_frame;
+    if(u16(a,STATE)==0x4000){
+        switch(action){
+        /* SP evasion has its own phase before the final recovery. */
+        case 1:case 13:return phase==1&&motion==0x60c&&frame>=68;
+        case 2:case 14:return phase==2&&(motion==0x60f||(motion>=0x611&&motion<=0x613))&&frame>=25;
+        /* The buff handlers advance the phase when their effect is applied. */
+        case 3:case 4:case 6:case 10:return phase==2&&motion==0x601;
+        case 7:return phase==2&&motion==0x608;
+        case 8:case 9:return phase==2&&motion==0x607;
+        /* Hunter's Oasis spawns its persistent object in the follow-up. */
+        case 11:case 12:case 15:case 16:return phase==1&&motion==0x60b&&word(a,0x3300);
+        default:return 0;
+        }
+    }
+    if(u16(a,STATE)!=16)return 0;
+    switch(action){
+    case WORLD_RECKONING_ACTION:return motion==WORLD_RECKONING_MOTION&&frame>=114;
+    /* All three Sakura levels share this last clip. Finish through GU's
+     * cleanup after the slash, while the sword is still drawn. The native
+     * sheathe key is F136 and a follow-up shell owns its own hits. */
+    case 62:return phase==1&&motion==0x703&&frame>=60;
+    case 55:case 56:case 57:return phase==2&&motion==0x738&&frame>=6;
+    case 58:case 59:case 60:{
+        if(phase!=1||motion!=0x765)return 0;
+        typedef float (__attribute__((pcs("aapcs-vfp"))) *ArtParam)(void *,u32);
+        float guard_end=((ArtParam)(main_base+0x282870))(a,10);
+        return guard_end>0&&frame>=guard_end+1;
+    }
+    case 61:return phase==1&&motion==0x766&&frame>=87;
+    case 90:return phase==1&&motion==0x797&&frame>=191;
+    default:return 0;
+    }
+}
+
+static unsigned world_art_reserve_b(void *a,unsigned state,unsigned action,unsigned flags)
+{
+    unsigned crouch=action==23&&!(byte(a,DRAWN)&1);
+    if(state!=1||!(action==6||action==13||action==14||crouch))return 0;
+    MLObservation o=observe(a,0);
+    world_art_sheathe_input(a,&o);
+    WorldArtSheathe *s=&world_art_sheathe;
+    if(!s->family||!world_ready(a))return 0;
+    if(s->buffer>0||s->native_b.action)return 1;
+    if(o.held!=ML_B)return 0;
+    /* Keep the native dodge or sheathed crouch until R can join B. */
+    s->native_b.action=action;s->native_b.flags=flags;s->native_b.wait=WORLD_CHORD_GRACE;
+    MLObservation aim=observe(a,1);
+    s->native_b.back=!crouch&&aim.eligible&&world_attack_back(&aim);
+    s->native_b.heading=aim.heading;
+    log_event("world_art_b_wait",o.actor,action,flags,(u32)(s->frame*1000));
+    return 1;
+}
+
+static unsigned world_art_sheathe_complete(void *a)
+{
+    WorldArtSheathe *s=&world_art_sheathe;
+    /* Finish GU's cleanup before binding Special Sheathe. */
+    if(!(s->buffer>0)||s->actor!=(u32)(uptr)a||s->epoch!=byte(a,AREA)||
+       !world_art_handoff(a)||!world_ready(a)||world.move)return 0;
+    u32 state=s->state,action=s->action,frame=(u32)(s->frame*1000);
+    s->family=0;s->buffer=0;s->native_b.action=0;
+    if(!(byte(a,DRAWN)&1))
+        ((void (*)(void *,unsigned))(main_base+0x2a2560))(a,1);
+    WObservation o={.base=observe(a,1),.state=u16(a,STATE),.drawn=1,.alive=1,.grounded=1,.resources_ready=1};
+    o.rank=((unsigned (*)(void *))(main_base+0x119ed80))(a);
+#if ML_WORLD_QUICK_SHEATHE_RISE
+    /* Same rule as an ordinary R+B sheathe: the Quick Sheathe skill selects
+     * the Rise slot251 clip; without it the old World slot230 clip is used. */
+    unsigned (*art_skill_fn)(void *,unsigned)=(void *)(main_base+0x2864c4);
+    o.quick_skill=art_skill_fn(a,0x5d)||art_skill_fn(a,0x13a)||
+                  art_skill_fn(a,0x117)||art_skill_fn(a,0x129);
+#endif
+    WDecision d=w_art_sheathe(&world,&o);
+    world_commit(a,d);w_input_finish(&world,&o,d);
+    log_event("world_art_sheathe",o.base.actor,state,action,frame);
+    return 1;
+}
+
+static u32 world_art_update(void *a,const MLObservation *o,u32 b,u32 c,u32 d,NativeCall original)
+{
+    unsigned finish=world_art_sheathe.buffer>0&&!o->motion_finished&&
+        world_art_in_recovery(a,o)&&world_ready(a);
+    unsigned char *motion_flags=(unsigned char *)((uptr)a+0x4b6);
+    /* Run the native end branch on the current recovery frame. This also
+     * settles end-bound effects, including Absolute Readiness sharpness. */
+    if(finish)*motion_flags|=4;
+    u32 result=original(a,b,c,d);
+    if(finish&&bind_generation==o->bind_generation&&u16(a,MOTION)==o->motion)
+        *motion_flags&=~4u;
+    if(world_art_sheathe.family){
+        MLObservation after=observe(a,0);
+        world_art_sheathe_input(a,&after);
+        WorldArtSheathe *s=&world_art_sheathe;
+        if(!world_art_sheathe_complete(a)&&s->native_b.action&&s->native_b.wait<=0){
+            u32 action=s->native_b.action,flags=s->native_b.flags;
+            if(s->native_b.back)world_back_roll_arm(a,s->native_b.heading);
+            world_art_input_reset(&after);
+            original_request(a,1,action,flags);
+            log_event("world_art_b_release",after.actor,action,flags,(u32)(after.animation_frame*1000));
+        }
+    }
+    return result;
+}
+#endif
 static unsigned world_update(void *a,const MLObservation *b)
 {
     if(world_back_roll_actor==a){

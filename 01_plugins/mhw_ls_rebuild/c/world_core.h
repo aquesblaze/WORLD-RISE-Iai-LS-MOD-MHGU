@@ -9,6 +9,10 @@ enum { W_KEEP,W_ENTER,W_NATIVE,W_IDLE,W_ROLL,W_ABORT,W_NATIVE_R,W_MOTION };
 /* Back rolls keep facing the attacker: GU's native roll is rebound to this
  * appended motion slot while the pre-attack heading is restored. */
 enum { WORLD_BACK_ROLL_SLOT=135, WORLD_BACK_ROLL_MOTION=0x500+WORLD_BACK_ROLL_SLOT };
+#if ML_WORLD_ART_SHEATHE_BUFFER
+enum { WORLD_ART_BUFFER=30, WORLD_ART_HANDOFF=6, WORLD_CHORD_GRACE=4 };
+enum { WORLD_RECKONING_ACTION=67, WORLD_RECKONING_MOTION=0x5ba };
+#endif
 
 static inline unsigned world_attack_back(const MLObservation *o)
 {
@@ -175,6 +179,9 @@ unsigned w_guild_spirit_opener(unsigned action,unsigned motion,unsigned previous
 unsigned w_private(unsigned state,unsigned action);
 void w_reset(WState *s);
 WDecision w_step(WState *s,const WObservation *o);
+#if ML_WORLD_ART_SHEATHE_BUFFER && ML_WORLD_INPUT_VM
+WDecision w_art_sheathe(WState *s,const WObservation *o);
+#endif
 WDecision w_leave(WState *s);
 void w_input_finish(WState *s,const WObservation *o,WDecision decision);
 unsigned w_rotation(WState *s,const WObservation *o,unsigned *heading);
