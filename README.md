@@ -20,46 +20,6 @@ Bring the Long Sword closer to its Rise counterpart:
 
 - Rebalance the damage values of this Long Sword moveset to follow MHGU damage values, since the mechanics already follow Rise.
 
-## Current experimental flag
-
-The Rise quick sheathe work is isolated behind:
-
-```sh
-ML_WORLD_QUICK_SHEATHE_RISE=1
-```
-
-Full experimental build:
-
-```sh
-cd 01_plugins/mhw_ls_rebuild
-ML_WORLD_COMBAT=1 ML_WORLD_INPUT_VM=1 ML_WORLD_PRESENTATION=1 ML_WORLD_QUICK_SHEATHE_RISE=1 cargo forge build --release
-```
-
-The Hunter Art → Special Sheathe pre-input buffer from v1.2 Rise-Enhanced is isolated behind:
-
-```sh
-ML_WORLD_ART_SHEATHE_BUFFER=1
-```
-
-It requires `ML_WORLD_COMBAT=1 ML_WORLD_INPUT_VM=1`. The ZR variant build:
-
-```sh
-cd 01_plugins/mhw_ls_rebuild
-ML_WORLD_COMBAT=1 ML_WORLD_INPUT_VM=1 ML_WORLD_PRESENTATION=1 ML_WORLD_QUICK_SHEATHE_RISE=1 ML_WORLD_ART_SHEATHE_BUFFER=1 cargo forge build --release
-```
-
-This transition uses the same skill rule as an ordinary R+B sheathe: Quick Sheathe skill selects the Rise `0x5FB` clip; without it, the older World clip is used.
-
-The same flag also pins the resting camera FOV during Sakura Slash, so its native lens pull-back cannot leave the camera stuck zoomed out when the art is cancelled into Special Sheathe.
-
-Small ledges no longer interrupt Special Sheathe, Iai Slash, or Iai Spirit Slash within the allowed 120-unit drop, and the weapon follows the scabbard's authored mount while the native Special Sheathe timeout clip plays.
-
-Spirit Thrust keeps its original motion value and deals HP damage without building flinch or tail-sever damage; the 1.4× speed change is not applied.
-
-The packaged variant is `variants/zr_art_sheathe/romfs`; its NRO SHA256 is `c88b5ef8f046a904690ed980096e8905b0b8724e5d751bfe2df391ff0aa06490`.
-
-A normal build without these experimental flags keeps hash `b58896160e163925ebe300b40fc41384675871737084790137eb8db2064f7b40`.
-
 ## Installation
 
 1. Open the MHGU Recomp data folder that contains `mods/`.
