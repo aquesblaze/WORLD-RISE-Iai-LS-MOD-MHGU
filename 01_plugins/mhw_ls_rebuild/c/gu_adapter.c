@@ -210,13 +210,17 @@ static unsigned attachment_pose(void *a,u32 role,float *out,u32 *joint,u32 *clos
     if(!clip)return 0;
     u32 n=(u32)frame;if(n>=clip->frames)n=clip->frames-1;
     *closed=ml_attachment_weapon_motion[clip->offset+n]==0;
+    u32 selected=ml_attachment_selection[clip->offset+n][role-9];
 #if ML_WORLD_ART_SHEATHE_BUFFER
     /* Special Sheathe timeout hands back to GU's native sheathe clip 0x5f6
      * with the blade already seated. Follow the sheath's authored mount;
      * sampling the sword's own wrist selector pulls the closed pair apart. */
-    if(motion==0x5f6&&*closed)role=10;
+    if(motion==0x5f6&&*closed){
+        role=10;
+        selected=ml_attachment_selection[clip->offset+n][1];
+        if(!selected)selected=2;
+    }
 #endif
-    u32 selected=ml_attachment_selection[clip->offset+n][role-9];
     if(!selected)return 0;
     u32 next=n+1<clip->frames?n+1:n;
     const float *x=ml_attachment_samples[clip->offset+n]+(selected-1)*7;
@@ -294,6 +298,9 @@ static float att_sqrt(float v){float x;__asm__("vsqrt.f32 %0, %1":"=t"(x):"t"(v)
 /* The scabbard retains the weapon model's actual back placement while
  * drawn. The private timeout has no GU placement-table row of its own. */
 static struct {void *owner;unsigned epoch,model;float pose[12];} back_rest;
+#if ML_WORLD_ART_SHEATHE_BUFFER
+static float ss_sheath_scale[3]={1,1,1};
+#endif
 static unsigned holster_pose(void *a,void *o,unsigned ix,unsigned prior,float *out,u32 *joint,u32 *closed)
 {
     float f=real(a,FRAME);
@@ -346,6 +353,7 @@ static u32 preview_placement(void *object,u32 owner,u32 role,u32 flags)
     u32 result=original_placement(object,owner,role,flags);
     void *a=(void *)(uptr)owner;float pose[12];u32 joint,closed;
     if((role!=9&&role!=10)||!local_ls(a))return result;
+    float native_scale[3]={real(object,0x60),real(object,0x64),real(object,0x68)};
     if(role==10&&word(object,0x13cc)==2&&word(object,0x13d4)==2&&word(object,0x1408)&&
        (u16(a,MOTION)>>8!=5||u16(a,MOTION)<0x5e0)){
         back_rest.owner=a;back_rest.epoch=byte(a,AREA);back_rest.model=(u32)(uptr)object;
@@ -353,6 +361,21 @@ static u32 preview_placement(void *object,u32 owner,u32 role,u32 flags)
     }
     if(attachment_pose(a,role,pose,&joint,&closed))holster[ix].object=0;
     else if(!holster_pose(a,object,ix,prior,pose,&joint,&closed))return result;
+    pose[8]=native_scale[0];pose[9]=native_scale[1];pose[10]=native_scale[2];
+#if ML_WORLD_ART_SHEATHE_BUFFER
+    {
+        u32 motion=u16(a,MOTION);
+        if(motion==0x5f6||motion==0x5fbu){
+            if(role==10){
+                ss_sheath_scale[0]=native_scale[0];
+                ss_sheath_scale[1]=native_scale[1];
+                ss_sheath_scale[2]=native_scale[2];
+            }else if(closed&&role==9){
+                pose[8]=ss_sheath_scale[0];pose[9]=ss_sheath_scale[1];pose[10]=ss_sheath_scale[2];
+            }
+        }
+    }
+#endif
 #if ML_WORLD_QUICK_SHEATHE_RISE
     /* Role9 = pedang (pemetaan visual user). Roll 180 degrees about its own
      * local X: pose quaternion q becomes q * (1,0,0,0). Translation, joint,
@@ -410,6 +433,23 @@ static u32 preview_placement(void *object,u32 owner,u32 role,u32 flags)
     put(object,0x13c8,word(object,0x13cc));put(object,0x13cc,joint);
     put(object,0x13d4,role==10||closed?2:1);put(object,0x1408,0);
     ((void (*)(void *,void *,u32))(*(uptr **)object)[0x48/4])(object,a,joint);
+#if ML_WORLD_ART_SHEATHE_BUFFER
+    {
+        u32 motion=u16(a,MOTION);
+        if(motion==0x5f6||motion==0x5fbu){
+            if(role==10){
+                ss_sheath_scale[0]=real(object,0x60);
+                ss_sheath_scale[1]=real(object,0x64);
+                ss_sheath_scale[2]=real(object,0x68);
+            }else if(closed&&role==9){
+                pose[8]=ss_sheath_scale[0];pose[9]=ss_sheath_scale[1];pose[10]=ss_sheath_scale[2];
+                *(float *)((uptr)object+0x60)=pose[8];
+                *(float *)((uptr)object+0x64)=pose[9];
+                *(float *)((uptr)object+0x68)=pose[10];
+            }
+        }
+    }
+#endif
 #if ML_WORLD_QUICK_SHEATHE_RISE
     /* Placement telemetry for 0x5FB: role 9 = scabbard, 10 = sword.
      * One sample per frame per role; logging only, no pose changes. */
