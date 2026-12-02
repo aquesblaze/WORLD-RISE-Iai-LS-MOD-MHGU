@@ -28,5 +28,4 @@ __pycache__/
 Thumbs.db
 *.swp
 
-# Local variant packaging helper
-tools/build_button_variants.sh
+
