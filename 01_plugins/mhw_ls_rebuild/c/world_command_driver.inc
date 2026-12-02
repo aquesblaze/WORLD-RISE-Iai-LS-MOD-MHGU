@@ -161,6 +161,14 @@ static WDecision world_command_step(WState *s,const WObservation *o,unsigned sou
     if(!s->move&&o->valor_move&&o->chord_trigger){
         unsigned mask=o->valor_move==W_SHEATHE?ML_R|ML_B:
                       o->valor_move==W_FORESIGHT?ML_R|ML_A:ML_R|ML_X;
+        /* A reserved Aerial chord may resolve after the native request was
+         * already swallowed. Bare idle still must not launch Special Sheathe;
+         * like Foresight it needs a prior move. Idle Thrust stays available. */
+        if(o->valor_move==W_SHEATHE&&(o->state==1||o->state==2)&&
+           b->native_action<=5&&o->grounded){
+            s->consumed|=mask;
+            return (WDecision){0};
+        }
         return enter(s,o,o->valor_move,mask);
     }
 #endif

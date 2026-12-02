@@ -177,7 +177,10 @@ unsigned w_valor_chord(unsigned state,unsigned action,unsigned motion,float fram
                   held==(ML_R|ML_A)?W_FORESIGHT:
                   held==(ML_R|ML_X)?W_THRUST:0;
     if(!move)return 0;
-    if((state==1||state==2)&&action<=5)return move==W_FORESIGHT?0:move;
+    /* Bare idle only allows Thrust, matching source1's node: Special Sheathe
+     * and Foresight both require an active move before their chord. */
+    if((state==1||state==2)&&action<=5)
+        return move==W_FORESIGHT||move==W_SHEATHE?0:move;
     if(state!=16)return 0;
     /* Accept the partner button during the first frames of the native opener,
      * whichever button arrived first. */

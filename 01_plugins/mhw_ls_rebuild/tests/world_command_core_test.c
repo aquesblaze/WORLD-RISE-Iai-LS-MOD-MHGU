@@ -694,5 +694,23 @@ int main(void)
         assert(d.kind==W_KEEP&&s.move==W_LAND&&!s.sakura_stage&&!s.sakura_denied);
     }
 #endif
+#if ML_WORLD_COMBAT && ML_WORLD_INPUT_VM
+    /* Bare idle may not launch Special Sheathe for any style, exactly like
+     * Foresight; a prior move is required. Idle Thrust stays available to
+     * match Guild's source1 node. */
+    reset(1);o.valor=1;
+    for(unsigned f=4;f<=20;++f)assert(tick((float)f,ML_R|ML_B).kind==W_KEEP);
+    reset(1);o.valor=1;
+    for(unsigned f=4;f<=20;++f)assert(tick((float)f,ML_R|ML_A).kind==W_KEEP);
+    reset(1);o.valor=1;
+    d=(WDecision){0};
+    for(unsigned f=4;f<=20&&d.kind==W_KEEP;++f)d=tick((float)f,ML_R|ML_X);
+    assert(d.kind==W_ENTER&&d.move==W_THRUST);
+    /* A reserved Aerial chord that resolves after the native request was
+     * swallowed must not turn a fresh idle press into Special Sheathe. */
+    reset(1);o.chord_trigger=W_CHORD_AERIAL;o.valor_move=W_SHEATHE;
+    assert(tick(4,ML_R|ML_B).kind==W_KEEP);
+    assert(s.consumed&(ML_R|ML_B));
+#endif
     puts("PASS: Guild ownership, art pass-through, World chord, Iai settled roll, ISS follows, Spirit finish and native return");
 }
