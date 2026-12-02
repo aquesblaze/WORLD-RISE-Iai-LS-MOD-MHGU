@@ -295,9 +295,14 @@ static unsigned attachment_pose(void *a,u32 role,float *out,u32 *joint,u32 *clos
  * Work in the new joint's local space so turning cannot leave the sword behind. */
 static struct {void *object,*owner;u32 epoch;float pose[7],last;} holster[2];
 static float att_sqrt(float v){float x;__asm__("vsqrt.f32 %0, %1":"=t"(x):"t"(v));return x;}
-/* The scabbard retains the weapon model's actual back placement while
- * drawn. The private timeout has no GU placement-table row of its own. */
-static struct {void *owner;unsigned epoch,model;float pose[12];} back_rest;
+/* Each equipment role keeps the model's actual back placement while the
+ * weapon is drawn. The private timeout has no GU placement-table row of its
+ * own, so it must land on the same socket the game uses when sheathed. */
+static struct {void *owner;unsigned epoch,model;float pose[12];} back_rest[2];
+/* Scabbardless sword: shrink it to 0.8 during iai stance and the Special
+ * Sheathe timeout clip. Only pose scale is touched; no damage, camera or
+ * other motion is affected. */
+#define SS_SCALE 0.8f
 #if ML_WORLD_ART_SHEATHE_BUFFER
 static float ss_sheath_scale[3]={1,1,1};
 #endif
@@ -328,8 +333,9 @@ static unsigned holster_pose(void *a,void *o,unsigned ix,unsigned prior,float *o
     if(holster[ix].object!=o||holster[ix].owner!=a||holster[ix].epoch!=byte(a,AREA)||holster[ix].last>f)return 0;
     holster[ix].last=f;
     float t=(f-34)/34;if(t>1)t=1;t=t*t*(3-2*t);float *v=holster[ix].pose;
-    unsigned rest=back_rest.owner==a&&back_rest.epoch==byte(a,AREA)&&back_rest.model==word(a,0x23a4);
-    for(unsigned i=0;i<12;++i)out[i]=rest?back_rest.pose[i]:real(o,0x40+i*4);
+    unsigned rest=back_rest[ix].owner==a&&back_rest[ix].epoch==byte(a,AREA)&&
+                 back_rest[ix].model==(u32)(uptr)o;
+    for(unsigned i=0;i<12;++i)out[i]=rest?back_rest[ix].pose[i]:real(o,0x40+i*4);
     for(unsigned i=0;i<3;++i)out[i]=v[i]+t*(out[i]-v[i]);
     float dot=0,n=0;for(unsigned i=0;i<4;++i)dot+=v[3+i]*out[4+i];
     for(unsigned i=0;i<4;++i){out[4+i]=v[3+i]*(1-t)+(dot<0?-t:t)*out[4+i];n+=out[4+i]*out[4+i];}
@@ -353,23 +359,40 @@ static u32 preview_placement(void *object,u32 owner,u32 role,u32 flags)
     u32 result=original_placement(object,owner,role,flags);
     void *a=(void *)(uptr)owner;float pose[12];u32 joint,closed;
     if((role!=9&&role!=10)||!local_ls(a))return result;
+#if ML_WORLD_ART_SHEATHE_BUFFER
     float native_scale[3]={real(object,0x60),real(object,0x64),real(object,0x68)};
-    if(role==10&&word(object,0x13cc)==2&&word(object,0x13d4)==2&&word(object,0x1408)&&
+#endif
+    if((role==9||role==10)&&word(object,0x13cc)==2&&word(object,0x13d4)==2&&word(object,0x1408)&&
        (u16(a,MOTION)>>8!=5||u16(a,MOTION)<0x5e0)){
-        back_rest.owner=a;back_rest.epoch=byte(a,AREA);back_rest.model=(u32)(uptr)object;
-        for(unsigned i=0;i<12;++i)back_rest.pose[i]=real(object,0x40+4*i);
+        back_rest[ix].owner=a;back_rest[ix].epoch=byte(a,AREA);back_rest[ix].model=(u32)(uptr)object;
+        for(unsigned i=0;i<12;++i)back_rest[ix].pose[i]=real(object,0x40+4*i);
     }
     if(attachment_pose(a,role,pose,&joint,&closed))holster[ix].object=0;
     else if(!holster_pose(a,object,ix,prior,pose,&joint,&closed))return result;
-    pose[8]=native_scale[0];pose[9]=native_scale[1];pose[10]=native_scale[2];
 #if ML_WORLD_ART_SHEATHE_BUFFER
+    /* The timeout clip drops its authored socket at frame 34. Snap to this
+     * model's real rested back pose instead of the baked reference socket,
+     * which is what left scabbardless blades floating off the hunter. */
+    if(u16(a,MOTION)==0x5f6&&closed&&real(a,FRAME)>=34.0f&&
+       back_rest[ix].owner==a&&back_rest[ix].epoch==byte(a,AREA)&&
+       back_rest[ix].model==(u32)(uptr)object){
+        for(unsigned i=0;i<12;++i)pose[i]=back_rest[ix].pose[i];
+        joint=2;
+    }
+#endif
+#if ML_WORLD_ART_SHEATHE_BUFFER
+    /* Only the native timeout clip 0x5f6 inherits the scabbard's native scale
+     * so the seated pair stays aligned. The Rise quick sheathe clip 0x5fb
+     * keeps the scale authored by its attachment rows; borrowing the scabbard
+     * scale there made the drawn sword visibly change size. */
     {
         u32 motion=u16(a,MOTION);
-        if(motion==0x5f6||motion==0x5fbu){
+        if(motion==0x5f6){
             if(role==10){
                 ss_sheath_scale[0]=native_scale[0];
                 ss_sheath_scale[1]=native_scale[1];
                 ss_sheath_scale[2]=native_scale[2];
+                pose[8]=native_scale[0];pose[9]=native_scale[1];pose[10]=native_scale[2];
             }else if(closed&&role==9){
                 pose[8]=ss_sheath_scale[0];pose[9]=ss_sheath_scale[1];pose[10]=ss_sheath_scale[2];
             }
@@ -429,6 +452,20 @@ static u32 preview_placement(void *object,u32 owner,u32 role,u32 flags)
     attachment_native[ix].joint=word(object,0x13cc);
     attachment_native[ix].kind=word(object,0x13d4);
     attachment_native[ix].cache=word(object,0x1408);attachment_native[ix].active=1;
+#if ML_WORLD_ART_SHEATHE_BUFFER
+    /* Scabbardless sword 0.8: set pose scale before the engine recomputes
+       the attachment matrix from object+0x40..; post-call reaffirms it. */
+    {
+        u32 ss_motion=u16(a,MOTION);
+        int ss=ss_motion==0x5f6;
+#if ML_WORLD_QUICK_SHEATHE_RISE
+        float ss_f=real(a,FRAME);
+        if((ss_motion==0x5fbu&&ss_f>=W_QUICK_SYNC_AT)||
+           (ss_motion==0x5eeu&&u16(a,ACTION)!=0xf7u))ss=1;
+#endif
+        if(ss){pose[8]=SS_SCALE;pose[9]=SS_SCALE;pose[10]=SS_SCALE;}
+    }
+#endif
     for(u32 i=0;i<12;++i)*(float *)((uptr)object+0x40+4*i)=pose[i];
     put(object,0x13c8,word(object,0x13cc));put(object,0x13cc,joint);
     put(object,0x13d4,role==10||closed?2:1);put(object,0x1408,0);
@@ -436,7 +473,7 @@ static u32 preview_placement(void *object,u32 owner,u32 role,u32 flags)
 #if ML_WORLD_ART_SHEATHE_BUFFER
     {
         u32 motion=u16(a,MOTION);
-        if(motion==0x5f6||motion==0x5fbu){
+        if(motion==0x5f6){
             if(role==10){
                 ss_sheath_scale[0]=real(object,0x60);
                 ss_sheath_scale[1]=real(object,0x64);
@@ -447,6 +484,26 @@ static u32 preview_placement(void *object,u32 owner,u32 role,u32 flags)
                 *(float *)((uptr)object+0x64)=pose[9];
                 *(float *)((uptr)object+0x68)=pose[10];
             }
+        }
+    }
+#endif
+#if ML_WORLD_ART_SHEATHE_BUFFER
+    /* Scabbardless sword scale 0.8, applied last so nothing above overrides it.
+     * Native sheathe timeout 0x5f6, plus iai stance (0x5fb after sync / 0x5ee).
+     * Only pose scale is touched; position, joint and orientation are kept. */
+    {
+        u32 motion=u16(a,MOTION);
+        int ss=motion==0x5f6;
+#if ML_WORLD_QUICK_SHEATHE_RISE
+        float f=real(a,FRAME);
+        if((motion==0x5fbu&&f>=W_QUICK_SYNC_AT)||
+           (motion==0x5eeu&&u16(a,ACTION)!=0xf7u))ss=1;
+#endif
+        if(ss){
+            pose[8]=SS_SCALE;pose[9]=SS_SCALE;pose[10]=SS_SCALE;
+            *(float *)((uptr)object+0x60)=SS_SCALE;
+            *(float *)((uptr)object+0x64)=SS_SCALE;
+            *(float *)((uptr)object+0x68)=SS_SCALE;
         }
     }
 #endif
