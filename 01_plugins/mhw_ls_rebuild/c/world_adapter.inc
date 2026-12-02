@@ -72,6 +72,8 @@ static struct {unsigned active,actor,epoch,motion,generation,action,flags,button
  * a following partner can still complete the World chord. */
 enum { W_CHORD_GUARD_SAMPLES=4 };
 static struct {unsigned actor,epoch,sample,move,mask,state,action,flags,native,trigger;} chord_pending;
+static struct {unsigned actor,epoch,state,action,flags;} parry_replay;
+static unsigned parry_suppress_r;
 static unsigned w_chord_trigger(void *a)
 {
     if(ml_valor_active(a))return W_CHORD_VALOR;
@@ -368,9 +370,13 @@ static void world_chord_resolve(void *a,WObservation *o)
         }
         if(!eligible||!(o->base.held&solo)||age>W_CHORD_GUARD_SAMPLES){
             unsigned state=chord_pending.state,action=chord_pending.action,flags=chord_pending.flags;
-            if(eligible&&!submitting&&original_request){
+            if(eligible&&original_request){
+                /* Log-only trace + conservative replay: submitting guard and
+                 * request-path call to avoid update-context replay glitches. */
+                log_event("world_parry_replay",(u32)(uptr)a,state,action,age);
                 chord_pending.actor=0;chord_pending.native=0;chord_pending.trigger=0;
-                original_request(a,state,action,flags);
+                parry_replay.actor=(u32)(uptr)a;parry_replay.epoch=byte(a,AREA);
+                parry_replay.state=state;parry_replay.action=action;parry_replay.flags=flags;
             }else if(!eligible||!(o->base.held&solo)){chord_pending.actor=0;chord_pending.native=0;chord_pending.trigger=0;}
         }
         return;
@@ -538,6 +544,14 @@ static unsigned world_request(void *a,unsigned state,unsigned action,unsigned fl
     MLObservation raw=observe(a,0);w_keys_tick(&world.keys,&raw);
     if(world.actor!=(u32)(uptr)a||world.epoch!=byte(a,AREA)||(int16_t)u16(a,HP)<=0)return 0;
 #if ML_WORLD_INPUT_VM
+    if(!(held&ML_R))parry_suppress_r=0;
+    if(parry_replay.actor==(u32)(uptr)a&&parry_replay.epoch==byte(a,AREA)){
+        unsigned rs=parry_replay.state,ra=parry_replay.action,rf=parry_replay.flags;
+        parry_replay.actor=0;
+        parry_suppress_r=1;
+        log_event("world_parry_fire",(u32)(uptr)a,rs,ra,rf);
+        ++submitting;original_request(a,rs,ra,rf);--submitting;
+    }
     /* Valor gives R priority to its native parry; Aerial turns B into a vault.
      * Reserve an exact World chord before either request reaches the native
      * handler. Only Valor holds its modifier-first parry: replaying a native
@@ -545,11 +559,19 @@ static unsigned world_request(void *a,unsigned state,unsigned action,unsigned fl
      * left to the game and the chord must already include R/ZR. */
     unsigned trigger=w_chord_trigger(a);
     if(trigger&&!world.move&&(byte(a,DRAWN)&1)&&!(word(a,AIR)&0x400)&&world_ready(a)){
+        if(!(held&ML_R))parry_suppress_r=0;
         /* Aerial vault requests are not consistently reported as the stock
          * roll packet, so inspect any B-bearing request for an exact chord. */
         unsigned packet=trigger==W_CHORD_VALOR?
             state==16&&(w_guild_attack(action)||(action>=87&&action<=144)):
             (held&ML_B)!=0;
+        /* Log-only telemetry for native Valor parry; no behaviour change. */
+        if(trigger==W_CHORD_VALOR){
+            log_event("world_parry",(u32)(uptr)a,held,world.consumed,packet<<16|(trigger&0xffffu));
+            log_event("world_parry_req",(u32)(uptr)a,state,action,flags);
+            log_event("world_parry_ctx",(u32)(uptr)a,world.move,
+                      (byte(a,DRAWN)&1)<<8|(world_ready(a)?1:0),word(a,AIR));
+        }
         if(packet){
             unsigned move=w_chord_move(held);
             if(move&&!(world.consumed&w_chord_mask(move))){
@@ -566,14 +588,11 @@ static unsigned world_request(void *a,unsigned state,unsigned action,unsigned fl
                                chord_pending.epoch==byte(a,AREA)&&state==chord_pending.state&&
                                action==chord_pending.action&&
                                sample_sequence-chord_pending.sample<=W_CHORD_GUARD_SAMPLES;
-                if(guard)return 1;
+                if(guard){log_event("world_parry_guard",(u32)(uptr)a,state,action,sample_sequence);return 1;}
                 if((held&ML_R)&&!(held&(ML_B|ML_A|ML_X))&&!(world.consumed&ML_R)){
-                    chord_pending.actor=(u32)(uptr)a;chord_pending.epoch=byte(a,AREA);
-                    chord_pending.sample=sample_sequence;chord_pending.move=0;
-                    chord_pending.mask=ML_R;chord_pending.state=state;
-                    chord_pending.action=action;chord_pending.flags=flags;
-                    chord_pending.native=1;chord_pending.trigger=trigger;
-                    return 1;
+                    /* Valor R-only: let native parry pass through immediately.
+                     * Swallowing+replay made parry unreliable (double-press/sink). */
+                    log_event("world_parry_pass",(u32)(uptr)a,state,action,flags);
                 }
             }
         }

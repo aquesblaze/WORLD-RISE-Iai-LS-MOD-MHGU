@@ -675,7 +675,8 @@ WDecision w_step(WState *s,const WObservation *o)
      * A later chord replaces it through offer(); a released tap survives. */
     unsigned native_attack=!s->move&&source>=101&&source<=110&&b->native_action<154;
     unsigned basic_r=native_attack&&source!=104&&source!=106&&source!=108;
-    if(basic_r&&o->grounded&&!selected&&held==ML_R&&
+    /* Valor: R is native parry, not Spirit I. */
+    if(basic_r&&o->grounded&&!o->valor&&!selected&&held==ML_R&&
        (input_stage(e,WI_R)||r_window_ahead(source,frame))){
         s->queued=0x300;s->queued_mask=ML_R;s->queued_source=source;
         s->queued_word=WI_R.word;s->queued_shift=WI_R.shift;s->queued_heading=b->heading;
