@@ -29,3 +29,5 @@ Thumbs.db
 *.swp
 
 
+# Local changelog (not source)
+changelog.txt

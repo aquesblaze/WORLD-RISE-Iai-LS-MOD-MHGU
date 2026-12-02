@@ -409,6 +409,9 @@ static float world_motion_speed(void *a,const WEvent *e)
         speed*=quick?1.50f:1.10f;
 #endif
     }
+    /* Spirit Thrust (W_THRUST): 1.3x playback speed. Speed only; damage,
+     * hit timing source, rotation, and the W_RISE link are unchanged. */
+    if(world.move==W_THRUST)speed*=1.3f;
     return speed;
 }
 static void world_hit_tick(void *a,const WEvent *e)
